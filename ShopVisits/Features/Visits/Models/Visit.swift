@@ -56,9 +56,13 @@ final class Visit {
     /// A DayString, only for follow-ups.
     var followUpOn: String?
     var failedAttempts: Int
+    /// The server refused what the visit says, so sending it unchanged won't help.
+    var isRefused: Bool = false
     /// JSON, because it is only ever read and written whole. See `items`.
     private var itemsJSON: Data?
     var collectedPaise: Int = 0
+    /// Added to the shop's balance: an earlier debt, or a correction.
+    var adjustmentPaise: Int = 0
     var stockNote: String = ""
     var competitorNote: String = ""
     /// Only set when this visit added or changed the shop's contact.
@@ -68,9 +72,11 @@ final class Visit {
     /// Counted here so that lists don't have to load the photos.
     var photoCount: Int = 0
     var photosToSend: Int = 0
+    /// The server may have photos that this phone doesn't.
+    var mayHavePhotosOnServer: Bool = false
 
     init(shopName: String, shopArea: String = "", outcome: Outcome, note: String,
-         followUpOn: String? = nil, items: [OrderItem] = [], collectedPaise: Int = 0,
+         followUpOn: String? = nil, items: [OrderItem] = [], collectedPaise: Int = 0, adjustmentPaise: Int = 0,
          stockNote: String = "", competitorNote: String = "", contact: ShopContact? = nil,
          createdAt: Date = .now) {
         id = UUID()
@@ -83,6 +89,7 @@ final class Visit {
         self.createdAt = createdAt
         failedAttempts = 0
         self.collectedPaise = collectedPaise
+        self.adjustmentPaise = adjustmentPaise
         self.stockNote = stockNote
         self.competitorNote = competitorNote
         contactName = contact?.name
@@ -106,6 +113,8 @@ final class Visit {
         receivedAt = received.receivedAt
         failedAttempts = 0
         collectedPaise = visit.collectedPaise
+        adjustmentPaise = visit.adjustmentPaise
+        mayHavePhotosOnServer = true
         stockNote = visit.stockNote
         competitorNote = visit.competitorNote
         contactName = visit.contactName

@@ -33,6 +33,7 @@ insert into visits (user_id, id, shop_name, outcome, created_at) values
 
 \ir ../migrations/20261217120000_add_shops_and_follow_ups.sql
 \ir ../migrations/20261217180000_add_orders_photos_and_targets.sql
+\ir ../migrations/20261217210000_add_balance_corrections.sql
 insert into targets values ('aaaaaaaa-0000-0000-0000-000000000000', '2026-12-01', 100, 5000000),
   ('bbbbbbbb-0000-0000-0000-000000000000', '2026-12-01', 50, 100);
 
@@ -96,6 +97,9 @@ insert into visits (user_id, id, shop_id, shop_name, outcome, created_at, items,
   values (auth.uid(), '22222222-0000-0000-0000-000000000000', '99999999-0000-0000-0000-000000000000', 'A shop', 'Order placed', now(),
           '[{"name":"Tea","quantity":2,"price_paise":12000}]', 5000, 'Low on tea', '', 'Asha', '9876543210');
 select expect('an order is stored with its items', (select items->0->>'price_paise' = '12000' from visits where collected_paise = 5000));
+insert into visits (user_id, id, shop_id, shop_name, outcome, created_at, adjustment_paise)
+  values (auth.uid(), gen_random_uuid(), '99999999-0000-0000-0000-000000000000', 'A shop', 'No order', now(), -500);
+select expect('a correction can go either way', (select sum(adjustment_paise) = -500 from visits));
 select expect_error('only orders can have items', '23514',
   $$insert into visits (user_id, id, shop_id, shop_name, outcome, created_at, items) values (auth.uid(), gen_random_uuid(), '99999999-0000-0000-0000-000000000000', 'x', 'No order', now(), '[{}]')$$);
 select expect_error('a payment cannot be negative', '23514',

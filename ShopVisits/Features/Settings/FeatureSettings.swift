@@ -22,6 +22,18 @@ enum Feature: String, CaseIterable, Identifiable {
         }
     }
 
+    var systemImage: String {
+        switch self {
+        case .orders: "list.bullet.clipboard"
+        case .payments: "indianrupeesign.circle"
+        case .photos: "camera"
+        case .contacts: "phone"
+        case .reminders: "bell"
+        case .target: "chart.bar"
+        case .notes: "note.text"
+        }
+    }
+
     var detail: String {
         switch self {
         case .orders: "List what was ordered, with prices"

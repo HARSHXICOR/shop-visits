@@ -18,5 +18,8 @@ struct ShopVisitsApp: App {
                 )
             }
         }
+        .backgroundTask(.appRefresh(BackgroundSync.identifier)) {
+            if case .success(let services) = await setup { await services.session.syncInBackground() }
+        }
     }
 }

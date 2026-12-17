@@ -35,7 +35,7 @@ To go back to the demo, delete `Config/Supabase.local.xcconfig`.
 supabase functions deploy delete-account --project-ref <your-project>
 ```
 
-Leave "Verify JWT" on. Until it is deployed, the app says the account wasn't deleted and keeps everything.
+If you deploy from the dashboard instead, turn off "Verify JWT with legacy secret" in the function's settings. It refuses the tokens that newer projects give their users, and the function checks the token itself. Until it is deployed, the app says the account wasn't deleted and keeps everything.
 
 ## Setting a monthly target
 

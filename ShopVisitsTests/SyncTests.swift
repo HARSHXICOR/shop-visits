@@ -109,6 +109,7 @@ extension VisitAPI {
     /// Most test servers have nothing to download.
     func visits(receivedSince date: Date, skipping offset: Int) async throws -> [ReceivedVisit] { [] }
     func send(_ photo: PhotoPayload) async throws {}
+    func photos(ownerID: String, visitID: UUID) async throws -> [PhotoPayload] { [] }
     func target(month: String) async throws -> MonthlyTarget? { nil }
 }
 

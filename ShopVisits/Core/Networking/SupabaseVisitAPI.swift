@@ -25,6 +25,20 @@ struct SupabaseVisitAPI: VisitAPI {
         }
     }
 
+    func photos(ownerID: String, visitID: UUID) async throws -> [PhotoPayload] {
+        let bucket = client.storage.from(Self.photoBucket)
+        let folder = "\(ownerID)/\(visitID.uuidString.lowercased())"
+        var photos: [PhotoPayload] = []
+        for file in try await bucket.list(path: folder) {
+            // Named "<kind>-<photo id>.jpg" by send(_:).
+            let parts = file.name.replacing(".jpg", with: "").split(separator: "-", maxSplits: 1)
+            guard parts.count == 2, let id = UUID(uuidString: String(parts[1])) else { continue }
+            photos.append(PhotoPayload(id: id, ownerID: ownerID, visitID: visitID, kind: parts[0].capitalized,
+                                       jpeg: try await bucket.download(path: "\(folder)/\(file.name)")))
+        }
+        return photos
+    }
+
     func target(month: String) async throws -> MonthlyTarget? {
         let rows: [TargetRecord] = try await client.from("targets")
             .select("month,visits,sales_paise")
@@ -46,9 +60,15 @@ struct SupabaseVisitAPI: VisitAPI {
     }
 
     private func insert(_ row: some Encodable & Sendable, into table: String) async throws {
-        try await client.from(table)
-            .upsert(row, onConflict: "user_id,id", returning: .minimal, ignoreDuplicates: true)
-            .execute()
+        do {
+            try await client.from(table)
+                .upsert(row, onConflict: "user_id,id", returning: .minimal, ignoreDuplicates: true)
+                .execute()
+        } catch let error as PostgrestError where error.code?.hasPrefix("22") == true || error.code?.hasPrefix("23") == true {
+            // Postgres's codes for bad data and broken rules. Anything else, such
+            // as an expired session, can pass on a later try.
+            throw VisitRefused()
+        }
     }
 }
 
@@ -91,6 +111,7 @@ private struct VisitRecord: Codable {
     let competitor_note: String
     let contact_name: String?
     let contact_phone: String?
+    let adjustment_paise: Int? // left out when zero
     var received_at: Date? // set by the server, so left out when sending
 
     init(_ visit: VisitPayload) {
@@ -109,6 +130,7 @@ private struct VisitRecord: Codable {
         competitor_note = visit.competitorNote
         contact_name = visit.contactName
         contact_phone = visit.contactPhone
+        adjustment_paise = visit.adjustmentPaise == 0 ? nil : visit.adjustmentPaise
     }
 
     var received: ReceivedVisit? {
@@ -119,7 +141,7 @@ private struct VisitRecord: Codable {
                                 createdAt: created_at, followUpOn: follow_up_on,
                                 items: items, collectedPaise: collected_paise, stockNote: stock_note,
                                 competitorNote: competitor_note, contactName: contact_name,
-                                contactPhone: contact_phone),
+                                contactPhone: contact_phone, adjustmentPaise: adjustment_paise ?? 0),
             receivedAt: received_at
         )
     }

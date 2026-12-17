@@ -53,6 +53,7 @@ struct OrderSection: View {
 struct AmountField: View {
     let title: String
     @Binding var text: String
+    var placeholder = "0"
 
     var body: some View {
         // Not LabeledContent, which makes VoiceOver read the title twice.
@@ -60,7 +61,7 @@ struct AmountField: View {
             Text(title).accessibilityHidden(true)
             Spacer()
             Text("₹").foregroundStyle(.secondary).accessibilityHidden(true)
-            TextField("0", text: $text)
+            TextField(placeholder, text: $text)
                 .keyboardType(.decimalPad)
                 .multilineTextAlignment(.trailing)
                 .frame(maxWidth: 120)

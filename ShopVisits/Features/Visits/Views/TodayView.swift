@@ -10,7 +10,7 @@ struct TodayView: View {
     @Environment(\.scenePhase) private var scenePhase
 
     private enum Sheet: Identifiable {
-        case logVisit, settings, firstRun
+        case logVisit, settings
         var id: Self { self }
     }
 
@@ -19,7 +19,7 @@ struct TodayView: View {
             List {
                 if viewModel.hasVisits {
                     Section {
-                        SyncSummaryCard(synced: viewModel.syncedCount, total: viewModel.shownCount,
+                        SyncSummaryCard(synced: viewModel.syncedCount, total: viewModel.shownCount, refused: viewModel.refusedCount,
                                         isSyncing: viewModel.isSyncing, onSync: { viewModel.startSync() })
                     }
                 }
@@ -74,14 +74,9 @@ struct TodayView: View {
             .sheet(item: $sheet) { sheet in
                 switch sheet {
                 case .logVisit: LogVisitView(viewModel: viewModel.makeLogVisitViewModel())
-                case .settings: SettingsView(viewModel: viewModel, isFirstRun: false, onDeleteAccount: onDeleteAccount)
-                case .firstRun:
-                    // However it is closed, the choices shown are the ones in use.
-                    SettingsView(viewModel: viewModel, isFirstRun: true, onDeleteAccount: onDeleteAccount)
-                        .onDisappear { viewModel.features.finishSetUp() }
+                case .settings: SettingsView(viewModel: viewModel, onDeleteAccount: onDeleteAccount)
                 }
             }
-            .onAppear { if !viewModel.features.isSetUp { sheet = .firstRun } }
             .alert("Sign out?", isPresented: $confirmSignOut) {
                 Button("Sign out", role: .destructive, action: onSignOut)
                 Button("Cancel", role: .cancel) {}
@@ -91,6 +86,7 @@ struct TodayView: View {
         }
         .onChange(of: scenePhase, initial: true) {
             if scenePhase == .active { viewModel.appBecameActive() }
+            if scenePhase == .background { viewModel.appEnteredBackground() }
         }
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)
             .receive(on: RunLoop.main)) { _ in viewModel.reload() }

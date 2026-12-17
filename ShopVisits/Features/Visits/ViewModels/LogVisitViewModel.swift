@@ -19,6 +19,8 @@ final class LogVisitViewModel {
     var saveFailed = false
     var items: [ItemDraft] = []
     var collected = ""
+    /// Typed only if the balance on record is missing or wrong.
+    var owedBefore = ""
     var stockNote = ""
     var competitorNote = ""
     var contact = ShopContact()
@@ -38,10 +40,19 @@ final class LogVisitViewModel {
     let pastItems: [OrderItem]
     /// The optional parts of the form to show.
     let features: Set<Feature>
+    private let drafts: DraftStore?
+    private let draftShopID: UUID?
+    /// The form opened with what was typed before the app closed.
+    private(set) var isRestored = false
+    private var isClosed = false
+    /// The refused visit being put right, if that is what this form is for.
+    private let refused: Visit?
+    var isFixing: Bool { refused != nil }
     private let onSaved: (Outcome) -> Void
 
     init(store: VisitStore, shops: [Shop] = [], shop: Shop? = nil, pastItems: [OrderItem] = [],
          features: Set<Feature> = Set(Feature.allCases),
+         drafts: DraftStore? = nil, fixing refused: Visit? = nil,
          today: Date = Calendar.current.startOfDay(for: .now), onSaved: @escaping (Outcome) -> Void) {
         self.store = store
         self.shops = shops
@@ -51,7 +62,65 @@ final class LogVisitViewModel {
         self.onSaved = onSaved
         isShopFixed = shop != nil
         followUpOn = Calendar.current.date(byAdding: .day, value: 1, to: today) ?? today
+        self.drafts = drafts
+        self.refused = refused
+        draftShopID = shop?.id
         if let shop { choose(shop) }
+        if let refused {
+            fill(from: VisitDraft(refused, followUpOn: followUpOn))
+            let owed = recordedBalance + refused.adjustmentPaise
+            if refused.adjustmentPaise != 0 && owed >= 0 { owedBefore = Money.typed(owed) }
+        } else if let draft = drafts?.load(shopID: draftShopID) {
+            fill(from: draft)
+            isRestored = hasInput
+        }
+    }
+
+    // MARK: Drafts
+
+    private var draft: VisitDraft {
+        VisitDraft(shopName: shopName, shopArea: shopArea, outcome: outcome?.rawValue, note: note, followUpOn: followUpOn,
+                   items: items, collected: collected, owedBefore: owedBefore, stockNote: stockNote,
+                   competitorNote: competitorNote, contact: contact, photos: photos)
+    }
+
+    private func fill(from draft: VisitDraft) {
+        if !isShopFixed {
+            shopName = draft.shopName
+            shopArea = draft.shopArea
+        }
+        outcome = draft.outcome.flatMap(Outcome.init)
+        note = draft.note
+        if draft.followUpOn >= today { followUpOn = draft.followUpOn }
+        items = draft.items
+        collected = draft.collected
+        owedBefore = draft.owedBefore
+        stockNote = draft.stockNote
+        competitorNote = draft.competitorNote
+        contact = draft.contact
+        photos = draft.photos
+    }
+
+    /// Changes whenever something worth keeping does, without comparing photos.
+    var draftVersion: Int {
+        var hasher = Hasher()
+        for text in [shopName, shopArea, note, collected, owedBefore, stockNote, competitorNote, contact.name, contact.phone] { hasher.combine(text) }
+        hasher.combine(outcome)
+        hasher.combine(followUpOn)
+        for item in items { hasher.combine(item) }
+        hasher.combine(photos.map(\.id))
+        return hasher.finalize()
+    }
+
+    func keepDraft() {
+        guard !isClosed, !isFixing, let drafts else { return }
+        if hasInput { drafts.save(draft, shopID: draftShopID) } else { drafts.delete(shopID: draftShopID) }
+    }
+
+    /// Saved or discarded, so there is nothing to come back to.
+    func close() {
+        isClosed = true
+        if !isFixing { drafts?.delete(shopID: draftShopID) }
     }
 
     /// The shop already on record with this name and area, if there is one.
@@ -116,10 +185,24 @@ final class LogVisitViewModel {
     var orderTotal: Int { orderItems.totalPaise }
     private var collectedPaise: Int? { collected.trimmed.isEmpty ? 0 : Money.paise(from: collected) }
 
+    /// What the shop owed before this visit, as typed. nil if that isn't an amount.
+    private var owedBeforePaise: Int? {
+        owedBefore.trimmed.isEmpty ? recordedBalance : Money.paise(from: owedBefore)
+    }
+    private var recordedBalance: Int { knownShop?.balancePaise ?? 0 }
+    private var adjustmentPaise: Int { features.showsBalance ? (owedBeforePaise ?? recordedBalance) - recordedBalance : 0 }
+    /// What is on record, shown where a different amount can be typed.
+    var recordedBalanceText: String {
+        recordedBalance < 0 ? "-\(Money.typed(-recordedBalance))" : Money.typed(recordedBalance)
+    }
+    var adjustmentNotice: String? {
+        adjustmentPaise == 0 ? nil : "The balance on record was \(BalanceText.make(recordedBalance)). This visit will correct it."
+    }
+
     /// What the shop will owe once this visit is saved. nil if nothing is owed or changes.
     var balanceAfter: Int? {
         guard features.showsBalance else { return nil }
-        let before = knownShop?.balancePaise ?? 0
+        let before = owedBeforePaise ?? recordedBalance
         let after = before + orderTotal - (collectedPaise ?? 0)
         return before == 0 && after == 0 ? nil : after
     }
@@ -130,6 +213,7 @@ final class LogVisitViewModel {
             if items.contains(where: { !$0.isBlank && $0.item == nil }) { return "Give every item a name and a price, such as 120 or 99.50." }
             if items.count > VisitLimits.items { return "Keep an order to \(VisitLimits.items) items." }
         }
+        if features.showsBalance && owedBeforePaise == nil { return "Enter what was owed as an amount, such as 500 or 99.50." }
         return collectedPaise == nil ? "Enter the payment as an amount, such as 500 or 99.50." : nil
     }
 
@@ -155,7 +239,7 @@ final class LogVisitViewModel {
         !shopName.trimmed.isEmpty && outcome != nil && tooLongMessage == nil && amountMessage == nil && photosLoading == 0
     }
     var hasInput: Bool {
-        outcome != nil || !note.isEmpty || !items.isEmpty || !collected.isEmpty || !stockNote.isEmpty
+        outcome != nil || !note.isEmpty || !items.isEmpty || !collected.isEmpty || !owedBefore.isEmpty || !stockNote.isEmpty
             || !competitorNote.isEmpty || !photos.isEmpty || photosLoading > 0 || contact != filledContact || (!isShopFixed && !(shopName.isEmpty && shopArea.isEmpty))
     }
 
@@ -187,7 +271,7 @@ final class LogVisitViewModel {
         let typedContact = ShopContact(name: contact.name.trimmed, phone: contact.phone.trimmed)
         do {
             // A known shop keeps its first spelling.
-            try store.add(Visit(
+            let visit = Visit(
                 shopName: knownShop?.name ?? shopName.trimmed,
                 shopArea: knownShop?.area ?? shopArea.trimmed,
                 outcome: outcome,
@@ -195,22 +279,26 @@ final class LogVisitViewModel {
                 followUpOn: DayString.make(from: followUpOn),
                 items: orderItems,
                 collectedPaise: collectedPaise,
+                adjustmentPaise: adjustmentPaise,
                 stockNote: stockNote.trimmed,
                 competitorNote: competitorNote.trimmed,
-                contact: typedContact == (knownShop?.contact ?? ShopContact()) ? nil : typedContact
-            ), photos: photos.map { VisitPhoto(kind: $0.kind, jpeg: $0.jpeg) })
+                contact: typedContact == (knownShop?.contact ?? ShopContact()) ? nil : typedContact,
+                createdAt: refused?.createdAt ?? .now
+            )
+            try store.add(visit, photos: photos.map { VisitPhoto(kind: $0.kind, jpeg: $0.jpeg) }, replacing: refused)
         } catch {
             saveFailed = true
             return false
         }
+        close()
         onSaved(outcome)
         return true
     }
 }
 
 /// One order line while it is being typed.
-struct ItemDraft: Identifiable {
-    let id = UUID()
+struct ItemDraft: Codable, Hashable, Identifiable {
+    private(set) var id = UUID()
     var name = ""
     var quantity = 1
     var price = ""
@@ -223,10 +311,25 @@ struct ItemDraft: Identifiable {
     }
 }
 
-struct PhotoDraft: Identifiable {
-    let id = UUID()
+struct PhotoDraft: Codable, Identifiable {
+    private(set) var id = UUID()
     let kind: PhotoKind
     let jpeg: Data
+}
+
+private extension VisitDraft {
+    /// A refused visit, back in the form to be corrected.
+    init(_ visit: Visit, followUpOn fallback: Date) {
+        self.init(shopName: visit.shopName, shopArea: visit.shopArea, outcome: visit.outcome, note: visit.note,
+                  followUpOn: visit.followUpDue ?? fallback,
+                  items: visit.items.map { ItemDraft(name: $0.name, quantity: $0.quantity, price: Money.typed($0.pricePaise)) },
+                  collected: visit.collectedPaise == 0 ? "" : Money.typed(visit.collectedPaise),
+                  stockNote: visit.stockNote, competitorNote: visit.competitorNote,
+                  contact: visit.contact ?? ShopContact(),
+                  photos: visit.photos.compactMap { photo in
+                      PhotoKind(rawValue: photo.kind).map { PhotoDraft(kind: $0, jpeg: photo.jpeg) }
+                  })
+    }
 }
 
 private extension String {

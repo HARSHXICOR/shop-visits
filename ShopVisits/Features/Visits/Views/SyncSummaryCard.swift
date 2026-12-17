@@ -3,6 +3,7 @@ import SwiftUI
 struct SyncSummaryCard: View {
     let synced: Int
     let total: Int
+    var refused = 0
     let isSyncing: Bool
     let onSync: () -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -27,13 +28,17 @@ struct SyncSummaryCard: View {
         .padding(.vertical, Spacing.s)
     }
 
+    private var message: String {
+        if waiting == 0 { return "The server has every visit." }
+        if refused == 0 { return "The rest are safe on this phone and retry by themselves." }
+        return refused == 1 ? "One visit needs fixing. Tap it below." : "\(refused) visits need fixing. Tap them below."
+    }
+
     private var details: some View {
         VStack(alignment: .leading, spacing: Spacing.xs) {
             Text(waiting == 0 ? "All synced" : "\(synced) of \(total) synced")
                 .font(.title2.bold())
-            Text(waiting == 0
-                 ? "The server has every visit."
-                 : "The rest are safe on this phone and retry while the app is open.")
+            Text(message)
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
             if waiting > 0 {

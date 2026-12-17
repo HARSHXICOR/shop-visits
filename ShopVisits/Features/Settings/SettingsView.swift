@@ -1,9 +1,8 @@
 import SwiftUI
 
-/// What to show in the app. Also the one screen a new user sees first.
+/// What to show in the app, and the account.
 struct SettingsView: View {
     let viewModel: TodayViewModel
-    let isFirstRun: Bool
     let onDeleteAccount: () async -> Bool
     @State private var confirmDelete = false
     @State private var isDeleting = false
@@ -14,50 +13,19 @@ struct SettingsView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                if isFirstRun {
-                    Section {
-                        Text("Visits are saved on this phone, and sync when there is signal.")
+            ScrollView {
+                VStack(alignment: .leading, spacing: Spacing.xl) {
+                    section("Show in the app", footer: "Switching something off hides it. Nothing already saved is deleted.") {
+                        FeatureTiles(viewModel: viewModel)
+                        if notificationsDenied && viewModel.features.enabled.contains(.reminders) { notificationsCard }
                     }
+                    section("Account", footer: Self.version) { accountCard }
                 }
-                Section {
-                    ForEach(Feature.allCases) { feature in
-                        Toggle(isOn: Binding { viewModel.features.enabled.contains(feature) }
-                               set: { viewModel.setFeature(feature, on: $0) }) {
-                            Text(feature.title)
-                            Text(feature.detail)
-                        }
-                    }
-                } header: {
-                    Text("Show in the app")
-                } footer: {
-                    Text(isFirstRun ? "You can change these later in Settings, in the account menu."
-                                    : "Switching something off hides it. Nothing already saved is deleted.")
-                }
-                if notificationsDenied && viewModel.features.enabled.contains(.reminders) {
-                    Section {
-                        Text("Notifications are off for this app, so reminders can't appear.")
-                        Button("Open iPhone Settings") {
-                            if let url = URL(string: UIApplication.openNotificationSettingsURLString) {
-                                UIApplication.shared.open(url)
-                            }
-                        }
-                    }
-                }
-                if !isFirstRun {
-                    Section {
-                        if isDeleting {
-                            ProgressView("Deleting account…")
-                        } else {
-                            Button("Delete account", role: .destructive) { confirmDelete = true }
-                        }
-                    } header: {
-                        Text("Account")
-                    } footer: {
-                        Text(Self.version)
-                    }
-                }
+                .padding(Spacing.l)
+                .frame(maxWidth: 600)
+                .frame(maxWidth: .infinity)
             }
+            .background(Color(.systemGroupedBackground))
             .disabled(isDeleting)
             .interactiveDismissDisabled(isDeleting)
             .alert("Delete your account?", isPresented: $confirmDelete) {
@@ -70,15 +38,66 @@ struct SettingsView: View {
             } message: {
                 Text("This needs signal. Check your connection and try again.")
             }
-            .navigationTitle(isFirstRun ? "Choose what you need" : "Settings")
+            .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(isFirstRun ? "Start" : "Done") { dismiss() }.disabled(isDeleting)
+                    Button("Done") { dismiss() }.disabled(isDeleting)
                 }
             }
         }
         .task(id: scenePhase) { notificationsDenied = await viewModel.notificationsDenied() }
+    }
+
+    private func section(_ title: String, footer: String, @ViewBuilder content: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: Spacing.m) {
+            Text(title).font(.title2.bold()).accessibilityAddTraits(.isHeader)
+            content()
+            Text(footer).font(.footnote).foregroundStyle(.secondary)
+        }
+    }
+
+    private var notificationsCard: some View {
+        VStack(alignment: .leading, spacing: Spacing.s) {
+            Label("Notifications are off for this app, so reminders can't appear.", systemImage: "bell.slash")
+                .foregroundStyle(Color.warning)
+            Button("Open iPhone Settings") {
+                if let url = URL(string: UIApplication.openNotificationSettingsURLString) {
+                    UIApplication.shared.open(url)
+                }
+            }
+            .font(.headline)
+            .frame(minHeight: Size.minimumTarget)
+        }
+        .settingsCard()
+    }
+
+    private var accountCard: some View {
+        VStack(alignment: .leading, spacing: Spacing.s) {
+            Label {
+                VStack(alignment: .leading) {
+                    Text(viewModel.user.name).font(.headline)
+                    if let email = viewModel.user.email, email != viewModel.user.name {
+                        Text(email).font(.subheadline).foregroundStyle(.secondary)
+                    }
+                }
+            } icon: {
+                Image(systemName: "person.crop.circle").font(.title2).foregroundStyle(Color.brand)
+            }
+            .accessibilityElement(children: .combine)
+            Divider()
+            if isDeleting {
+                ProgressView("Deleting account…").frame(minHeight: Size.minimumTarget)
+            } else {
+                Button(role: .destructive) { confirmDelete = true } label: {
+                    Label("Delete account", systemImage: "trash")
+                        .frame(maxWidth: .infinity, minHeight: Size.minimumTarget, alignment: .leading)
+                        .contentShape(.rect)
+                }
+                .foregroundStyle(.red)
+            }
+        }
+        .settingsCard()
     }
 
     private static var version: String {
@@ -90,5 +109,13 @@ struct SettingsView: View {
         isDeleting = true
         deleteFailed = await !onDeleteAccount()
         isDeleting = false
+    }
+}
+
+private extension View {
+    func settingsCard() -> some View {
+        padding(Spacing.m)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: Radius.card))
     }
 }

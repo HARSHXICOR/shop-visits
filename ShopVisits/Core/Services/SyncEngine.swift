@@ -20,6 +20,8 @@ final class SyncEngine {
     @ObservationIgnored private var isStopped = false
     @ObservationIgnored private var wantsDownload = false
     @ObservationIgnored private var syncAgain = false
+    @ObservationIgnored private var wantsRefused = false
+    @ObservationIgnored private var photosChecked: Set<UUID> = []
     @ObservationIgnored private var failuresInARow = 0
     @ObservationIgnored private var retryTask: Task<Void, Never>?
 
@@ -34,7 +36,10 @@ final class SyncEngine {
     /// visit saved halfway through is not missed. A failed download is retried too.
     func sync(downloading: Bool = false) async {
         guard !isStopped else { return }
-        if downloading { wantsDownload = true }
+        if downloading {
+            wantsDownload = true
+            wantsRefused = true // once each time the app opens, in case the server was put right
+        }
         guard !isSyncing else {
             syncAgain = true
             return
@@ -74,6 +79,10 @@ final class SyncEngine {
     /// Returns once nothing is being sent.
     func pause() async {
         stop()
+        await waitUntilIdle()
+    }
+
+    func waitUntilIdle() async {
         while isSyncing { try? await Task.sleep(for: .milliseconds(50)) }
     }
 
@@ -92,11 +101,16 @@ final class SyncEngine {
         defer { sendingID = nil }
         do {
             var everythingSent = true
-            for visit in try store.unsynced() {
+            let visits = try store.unsynced(includingRefused: wantsRefused)
+            wantsRefused = false
+            for visit in visits {
                 guard !isStopped else { return false }
                 sendingID = visit.id
                 do {
                     try await api.send(VisitPayload(visit))
+                } catch is VisitRefused {
+                    try store.markFailed(visit, refused: true) // waits for the agent, not for a retry
+                    continue
                 } catch {
                     try store.markFailed(visit)
                     everythingSent = false
@@ -131,6 +145,20 @@ final class SyncEngine {
             return everythingSent
         } catch {
             return false
+        }
+    }
+
+    /// Photos taken on another phone, or cleared from this one. Fetched only when
+    /// the visit is looked at, and checked once each time the app runs.
+    func downloadPhotos(of visit: Visit) async {
+        guard !isStopped, visit.mayHavePhotosOnServer, photosChecked.insert(visit.id).inserted else { return }
+        do {
+            let photos = try await api.photos(ownerID: visit.ownerID, visitID: visit.id)
+            // None yet may mean the other phone hasn't uploaded them, so ask again another time.
+            guard !isStopped, !photos.isEmpty else { return }
+            try store.addDownloadedPhotos(photos, to: visit)
+        } catch {
+            photosChecked.remove(visit.id)
         }
     }
 

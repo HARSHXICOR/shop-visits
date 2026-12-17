@@ -11,11 +11,17 @@ struct RootView: View {
             case .signedOut:
                 SignInView(session: session)
             case .signedIn(let today):
-                TodayView(viewModel: today, onSignOut: { Task { await session.signOut() } },
-                          onDeleteAccount: { await session.deleteAccount() })
-                    .id(ObjectIdentifier(today))
+                Group {
+                    if today.features.isSetUp {
+                        TodayView(viewModel: today, onSignOut: { Task { await session.signOut() } },
+                                  onDeleteAccount: { await session.deleteAccount() })
+                    } else {
+                        FirstRunView(viewModel: today)
+                    }
+                }
+                .id(ObjectIdentifier(today))
             }
         }
-        .task { await session.watchUser() }
+        .task { session.start() }
     }
 }

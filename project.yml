@@ -28,6 +28,9 @@ targets:
       path: ShopVisits/Resources/Info.plist
       properties:
         CFBundleDisplayName: Shop Visits
+        NSCameraUsageDescription: Take photos of the shelf, shopfront or bill to attach to a visit.
+        UIBackgroundModes: [fetch]
+        BGTaskSchedulerPermittedIdentifiers: [com.example.ShopVisits.sync]
         UILaunchScreen: {}
         UISupportedInterfaceOrientations:
           [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]

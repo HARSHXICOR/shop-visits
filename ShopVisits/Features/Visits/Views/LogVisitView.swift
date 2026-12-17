@@ -7,10 +7,15 @@ struct LogVisitView: View {
     @State private var isTakingPhoto = false
     @State private var cameraDenied = false
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         NavigationStack {
             Form {
+                if viewModel.isRestored {
+                    Label("Picked up where you left off. Cancel to start again.", systemImage: "arrow.uturn.backward")
+                        .foregroundStyle(.secondary)
+                }
                 shopSection
                 if !viewModel.suggestions.isEmpty {
                     Section("Visited before") {
@@ -35,12 +40,16 @@ struct LogVisitView: View {
                 if viewModel.outcome == .orderPlaced && viewModel.features.contains(.orders) { OrderSection(viewModel: viewModel) }
                 if viewModel.features.contains(.payments) {
                     Section {
+                        if viewModel.features.showsBalance {
+                            AmountField(title: "Owed before", text: $viewModel.owedBefore, placeholder: viewModel.recordedBalanceText)
+                        }
                         AmountField(title: "Amount collected", text: $viewModel.collected)
                     } header: {
                         Text("Payment")
                     } footer: {
-                        if let balance = viewModel.balanceAfter {
-                            Text("After this visit: \(BalanceText.make(balance)).")
+                        VStack(alignment: .leading, spacing: Spacing.xs) {
+                            if let balance = viewModel.balanceAfter { Text("After this visit: \(BalanceText.make(balance)).") }
+                            if let notice = viewModel.adjustmentNotice { Text(notice) }
                         }
                     }
                 }
@@ -82,7 +91,7 @@ struct LogVisitView: View {
                 }
                 .disabled(!viewModel.canSave)
             }
-            .navigationTitle("Log visit")
+            .navigationTitle(viewModel.isFixing ? "Fix visit" : "Log visit")
             .navigationBarTitleDisplayMode(.inline)
             .interactiveDismissDisabled(viewModel.hasInput)
             .toolbar {
@@ -90,11 +99,20 @@ struct LogVisitView: View {
                     Button("Cancel") {
                         if viewModel.hasInput { confirmDiscard = true } else { dismiss() }
                     }
-                    .confirmationDialog("Discard this visit?", isPresented: $confirmDiscard, titleVisibility: .visible) {
-                        Button("Discard", role: .destructive) { dismiss() }
+                    .confirmationDialog(viewModel.isFixing ? "Discard your changes?" : "Discard this visit?", isPresented: $confirmDiscard, titleVisibility: .visible) {
+                        Button("Discard", role: .destructive) {
+                            viewModel.close()
+                            dismiss()
+                        }
                     }
                 }
             }
+            .task(id: viewModel.draftVersion) {
+                // Once typing pauses. Leaving the app keeps it at once.
+                do { try await Task.sleep(for: .seconds(1)) } catch { return }
+                viewModel.keepDraft()
+            }
+            .onChange(of: scenePhase) { if scenePhase != .active { viewModel.keepDraft() } }
             .camera(isPresented: $isTakingPhoto, isDenied: $cameraDenied) { image in
                 let kind = photoKind
                 Task { await viewModel.addPhoto(kind) { image.jpegData(compressionQuality: 0.9) } }

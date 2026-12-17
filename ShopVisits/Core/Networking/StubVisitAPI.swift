@@ -36,6 +36,11 @@ actor StubVisitAPI: VisitAPI {
         try await answer { photos[photo.id] = photo }
     }
 
+    func photos(ownerID: String, visitID: UUID) async throws -> [PhotoPayload] {
+        if mode() == .offline { throw URLError(.notConnectedToInternet) }
+        return photos.values.filter { $0.visitID == visitID && $0.ownerID == ownerID }
+    }
+
     /// An example, so the demo has something to show.
     func target(month: String) async throws -> MonthlyTarget? {
         if mode() == .offline { throw URLError(.notConnectedToInternet) }

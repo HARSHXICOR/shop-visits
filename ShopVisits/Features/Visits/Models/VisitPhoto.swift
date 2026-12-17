@@ -1,7 +1,7 @@
 import Foundation
 import SwiftData
 
-enum PhotoKind: String, CaseIterable, Identifiable, Sendable {
+enum PhotoKind: String, Codable, CaseIterable, Identifiable, Sendable {
     case shelf = "Shelf"
     case shopfront = "Shopfront"
     case bill = "Bill"
@@ -34,5 +34,14 @@ final class VisitPhoto {
         ownerID = ""
         self.kind = kind.rawValue
         self.jpeg = jpeg
+    }
+
+    /// A photo downloaded from the server.
+    init(_ photo: PhotoPayload) {
+        id = photo.id
+        ownerID = photo.ownerID
+        kind = photo.kind
+        jpeg = photo.jpeg
+        syncedAt = .now
     }
 }

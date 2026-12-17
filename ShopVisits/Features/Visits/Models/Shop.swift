@@ -14,7 +14,7 @@ struct Shop: Identifiable, Equatable {
     let followUpDue: Date?
     /// The latest contact recorded on a visit.
     let contact: ShopContact
-    /// Orders minus payments, over every visit. Negative means paid in advance.
+    /// Orders minus payments, plus any corrections, over every visit. Negative means paid in advance.
     let balancePaise: Int
 
     /// The same name and area always give the same id, whatever the capitals or
@@ -43,6 +43,6 @@ struct Shop: Identifiable, Equatable {
         visitCount = visits.count
         followUpDue = latest.followUpDue
         contact = visits.lazy.compactMap(\.contact).first ?? ShopContact()
-        balancePaise = visits.reduce(0) { $0 + $1.items.totalPaise - $1.collectedPaise }
+        balancePaise = visits.reduce(0) { $0 + $1.items.totalPaise - $1.collectedPaise + $1.adjustmentPaise }
     }
 }
