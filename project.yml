@@ -1,0 +1,59 @@
+# Source of ShopVisits.xcodeproj. Only needed if you add files: run `xcodegen`.
+name: ShopVisits
+options:
+  bundleIdPrefix: com.example
+  deploymentTarget:
+    iOS: "18.0"
+packages:
+  Supabase:
+    url: https://github.com/supabase/supabase-swift
+    exactVersion: 2.55.8
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    TARGETED_DEVICE_FAMILY: "1"
+    ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS: "YES"
+    CODE_SIGN_IDENTITY: "-" # runs in the simulator without an Apple account
+targets:
+  ShopVisits:
+    type: application
+    platform: iOS
+    sources: [ShopVisits]
+    configFiles:
+      Debug: Config/Supabase.xcconfig
+      Release: Config/Supabase.xcconfig
+    dependencies:
+      - package: Supabase
+    info:
+      path: ShopVisits/Resources/Info.plist
+      properties:
+        CFBundleDisplayName: Shop Visits
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        SupabaseHost: $(SUPABASE_HOST)
+        SupabasePublishableKey: $(SUPABASE_PUBLISHABLE_KEY)
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.ShopVisits
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: Brand
+  ShopVisitsTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [ShopVisitsTests]
+    settings: { base: { GENERATE_INFOPLIST_FILE: "YES" } }
+    dependencies: [{ target: ShopVisits }]
+  ShopVisitsUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [ShopVisitsUITests]
+    settings: { base: { GENERATE_INFOPLIST_FILE: "YES" } }
+    dependencies: [{ target: ShopVisits }]
+schemes:
+  ShopVisits:
+    build:
+      targets:
+        ShopVisits: all
+    test:
+      targets: [ShopVisitsTests, ShopVisitsUITests]

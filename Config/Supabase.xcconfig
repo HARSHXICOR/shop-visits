@@ -1,0 +1,5 @@
+// Empty settings mean demo mode. Put your own in Supabase.local.xcconfig, which
+// git ignores. See docs/SUPABASE_SETUP.md.
+SUPABASE_HOST =
+SUPABASE_PUBLISHABLE_KEY =
+#include? "Supabase.local.xcconfig"
