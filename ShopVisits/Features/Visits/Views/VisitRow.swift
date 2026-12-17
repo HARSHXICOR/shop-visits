@@ -17,6 +17,9 @@ struct VisitRow: View {
 
             VStack(alignment: .leading, spacing: Spacing.xs) {
                 Text(visit.shopName).font(.headline)
+                if !visit.shopArea.isEmpty {
+                    Text(visit.shopArea).font(.subheadline).foregroundStyle(.secondary)
+                }
                 Text("\(visit.outcome) · \(visit.createdAt.formatted(date: showsDate ? .abbreviated : .omitted, time: .shortened))")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)

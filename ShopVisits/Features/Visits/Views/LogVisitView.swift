@@ -8,15 +8,26 @@ struct LogVisitView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Shop") {
-                    TextField("Shop name", text: $viewModel.shopName)
-                        .textInputAutocapitalization(.words)
-                        .submitLabel(.done)
+                shopSection
+                if !viewModel.suggestions.isEmpty {
+                    Section("Visited before") {
+                        ForEach(viewModel.suggestions) { shop in
+                            Button { viewModel.choose(shop) } label: {
+                                ShopSuggestionRow(shop: shop, today: viewModel.today)
+                            }
+                        }
+                    }
                 }
                 Section("Outcome") {
                     OutcomePicker(selection: $viewModel.outcome)
                         .listRowInsets(EdgeInsets())
                         .listRowBackground(Color.clear)
+                }
+                if viewModel.outcome == .followUp {
+                    Section("Follow up") {
+                        DatePicker("Go back on", selection: $viewModel.followUpOn,
+                                   in: viewModel.today..., displayedComponents: .date)
+                    }
                 }
                 Section("Note") {
                     TextField("Optional", text: $viewModel.note, axis: .vertical)
@@ -51,6 +62,37 @@ struct LogVisitView: View {
             .alert("Visit not saved", isPresented: $viewModel.saveFailed) {
             } message: {
                 Text("The phone couldn't store it. What you typed is still here, so please try again.")
+            }
+        }
+    }
+
+    @ViewBuilder private var shopSection: some View {
+        Section {
+            if viewModel.isShopFixed {
+                VStack(alignment: .leading, spacing: Spacing.xs) {
+                    Text(viewModel.shopName).font(.headline)
+                    if !viewModel.shopArea.isEmpty {
+                        Text(viewModel.shopArea).font(.subheadline).foregroundStyle(.secondary)
+                    }
+                }
+                .accessibilityElement(children: .combine)
+            } else {
+                TextField("Shop name", text: $viewModel.shopName)
+                    .textInputAutocapitalization(.words)
+                    .submitLabel(.done)
+                TextField("Area or street (optional)", text: $viewModel.shopArea)
+                    .textInputAutocapitalization(.words)
+                    .submitLabel(.done)
+            }
+        } header: {
+            Text("Shop")
+        } footer: {
+            if let notice = viewModel.followUpNotice {
+                Text(notice)
+            } else if let known = viewModel.knownShop {
+                Text("Visited before. Last time: \(known.lastOutcome), \(known.lastVisit.formatted(date: .abbreviated, time: .omitted)).")
+            } else if !viewModel.isShopFixed {
+                Text("Add an area to tell branches with the same name apart.")
             }
         }
     }

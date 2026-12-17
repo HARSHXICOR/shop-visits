@@ -105,6 +105,11 @@ struct SyncTests {
     }
 }
 
+extension VisitAPI {
+    /// Most test servers have nothing to download.
+    func visits(receivedSince date: Date, skipping offset: Int) async throws -> [ReceivedVisit] { [] }
+}
+
 private actor ScriptedAPI: VisitAPI {
     private var failuresLeft: Int
     init(failFirst: Int) { failuresLeft = failFirst }

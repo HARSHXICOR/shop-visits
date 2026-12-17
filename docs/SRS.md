@@ -8,7 +8,7 @@ A field agent visits small shops all day, often without signal. The app lets the
 
 **In scope:** Google sign-in, logging visits, today's list, an offline queue on the phone, sync with retry to Supabase, and a demo mode with a fake server.
 
-**Out of scope:** editing or deleting visits, visit history, downloading visits to a new phone, a manager's view, shop photos, and sync while the app is closed.
+**Out of scope:** editing or deleting visits, renaming or merging shops, sharing shops between agents, notifications, a manager's view, shop photos, and sync while the app is closed.
 
 ## 2. Functional requirements
 
@@ -23,15 +23,20 @@ A field agent visits small shops all day, often without signal. The app lets the
 | F5 | Show whether each visit has synced | Brief | UI test |
 | F6 | Send visits to a fake endpoint | Brief | `SyncTests` |
 | F7 | Retry failed visits automatically, waiting 2, 4, 8, 16, 32, then 60 seconds | Brief (timing added) | `SyncTests` |
-| F8 | Also sync on opening, on saving, when the network returns, and on "Sync now" | Added | Opening: UI test. Others: not tested |
+| F8 | Also sync on opening, on saving, when the network returns, and on "Sync now" | Added | Opening: UI test. Saving and network return: by hand on a live project. Sync now: not tested |
 | F9 | Keep older unsynced visits visible after midnight | Added | `ViewModelTests` |
 | F10 | Ask before discarding a form with something typed in it | Added | Not tested |
 | F11 | Let a reviewer simulate online, no signal and patchy signal | Added | Online and no signal: UI test. Patchy: `SyncTests` |
-| F12 | Sign in with Google through Supabase | Added | Sign-in prompt opens; not tested against a real project |
-| F13 | Open offline with the saved session after the first sign-in | Added | Not tested against a real project |
-| F14 | Store visits in Supabase Postgres | Added | Request: `SupabaseTests`. Database: `supabase/test.sh` |
+| F12 | Sign in with Google through Supabase | Added | By hand on a live project |
+| F13 | Open offline with the saved session after the first sign-in | Added | Not tested on a live project |
+| F14 | Store visits in Supabase Postgres | Added | Request: `SupabaseTests`. Database: `supabase/test.sh`. Whole path: by hand on a live project |
 | F15 | Run as a demo when Supabase isn't configured | Added | UI test, `SupabaseTests` |
 | F16 | Warn before signing out with unsynced visits, and keep them | Added | Keeping them: `AccountTests`. Warning: not tested |
+| F17 | Offer open follow-ups and shops already visited in the form, and link visits to the same shop | Added | `ShopTests` |
+| F18 | Keep branches with the same name apart by area | Added | `ShopTests` |
+| F19 | Give each follow-up a date and list it, most overdue first, until the shop is visited again | Added | `ShopTests`, UI test |
+| F20 | Show every visit to a shop | Added | `ShopTests`, UI test |
+| F21 | Download the user's visits, so a new phone knows their shops and follow-ups | Added | `ShopTests`, `SupabaseTests` |
 
 Outcomes: Order placed, No order, Follow up, Shop closed.
 
@@ -51,8 +56,8 @@ Outcomes: Order placed, No order, Follow up, Shop closed.
 
 | ID | Rule | Checked by |
 | --- | --- | --- |
-| S1 | A user can read and add only their own visits | `supabase/test.sh` |
-| S2 | Nobody can change or delete a visit through the app's key | `supabase/test.sh` |
+| S1 | A user can read and add only their own shops and visits | `supabase/test.sh` |
+| S2 | Nobody can change a shop or visit, or delete a visit, through the app's key | `supabase/test.sh` |
 | S3 | Signed-out users can do nothing | `supabase/test.sh` |
 | S4 | The session is kept in the Keychain | Supabase SDK's default |
 | S5 | No keys or secrets in the repository | `.gitignore`, review |
@@ -70,14 +75,17 @@ Outcomes: Order placed, No order, Follow up, Shop closed.
 | --- | --- | --- |
 | ownerID | Text | The user who logged it; `user_id` on the server |
 | id | UUID | Created on the phone; sent with every attempt |
+| shopID | UUID | Worked out from the shop's name and area |
 | shopName | Text | Required |
+| shopArea | Text | May be empty |
+| followUpOn | Date, no time | Only for follow-ups |
 | outcome | Text | One of the four outcomes |
 | note | Text | May be empty |
 | createdAt | Date | Decides which day the visit belongs to |
 | syncedAt | Date or empty | Empty until the server confirms |
 | failedAttempts | Number | Only on the phone |
 
-The server stores the first six fields plus `received_at`, which it sets itself. Its primary key is `(user_id, id)`, so a repeated visit is ignored.
+On the server, `visits` holds these fields except the last two, plus `received_at`, which the server sets. `shops` holds one row per shop, and every visit must point at one. Both use `(user_id, id)` as the primary key, so anything sent twice is ignored.
 
 ## 7. Known gaps
 

@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-/// Sends unsynced visits, and keeps trying until the server has them all.
+/// Sends unsynced visits and downloads new ones, and keeps trying until both work.
 @MainActor
 @Observable
 final class SyncEngine {
@@ -9,10 +9,14 @@ final class SyncEngine {
     /// Held in memory only, so a crash mid-send leaves the visit simply unsynced.
     private(set) var sendingID: UUID?
 
+    /// Called after a download adds or updates visits.
+    @ObservationIgnored var onDownload: () -> Void = {}
+
     @ObservationIgnored private let store: VisitStore
     @ObservationIgnored private let api: any VisitAPI
     @ObservationIgnored private let sleep: @Sendable (Duration) async throws -> Void
     @ObservationIgnored private var isStopped = false
+    @ObservationIgnored private var wantsDownload = false
     @ObservationIgnored private var syncAgain = false
     @ObservationIgnored private var failuresInARow = 0
     @ObservationIgnored private var retryTask: Task<Void, Never>?
@@ -25,9 +29,10 @@ final class SyncEngine {
     }
 
     /// Safe to call at any time. A call during a sync queues one more pass, so a
-    /// visit saved halfway through is not missed.
-    func sync() async {
+    /// visit saved halfway through is not missed. A failed download is retried too.
+    func sync(downloading: Bool = false) async {
         guard !isStopped else { return }
+        if downloading { wantsDownload = true }
         guard !isSyncing else {
             syncAgain = true
             return
@@ -36,15 +41,19 @@ final class SyncEngine {
         retryTask?.cancel()
         retryTask = nil
 
-        var everythingSent: Bool
+        var finished: Bool
         repeat {
             syncAgain = false
-            everythingSent = await sendUnsynced()
-        } while syncAgain
+            finished = await sendUnsynced()
+            if wantsDownload {
+                wantsDownload = await !download()
+                finished = finished && !wantsDownload
+            }
+        } while syncAgain && !isStopped
 
         isSyncing = false
         guard !isStopped else { return }
-        if everythingSent {
+        if finished {
             failuresInARow = 0
         } else {
             failuresInARow += 1
@@ -85,6 +94,25 @@ final class SyncEngine {
         } catch {
             // The database failed, not the network. Nothing was marked as
             // synced, so a later pass will pick it up.
+            return false
+        }
+    }
+
+    private func download() async -> Bool {
+        do {
+            // Overlaps a little, in case two phones' visits were saved out of order.
+            let since = try store.lastReceived()?.addingTimeInterval(-300) ?? .distantPast
+            var count = 0
+            while true {
+                let page = try await api.visits(receivedSince: since, skipping: count)
+                guard !isStopped else { return false }
+                guard !page.isEmpty else { break }
+                try store.addDownloaded(page)
+                count += page.count
+            }
+            if count > 0 { onDownload() }
+            return true
+        } catch {
             return false
         }
     }

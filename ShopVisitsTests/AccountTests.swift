@@ -20,7 +20,7 @@ struct AccountTests {
 
         let api = StubVisitAPI(latency: .zero) { .online }
         await SyncEngine(store: store("ben"), api: api).sync()
-        #expect(try store("ben").visits(since: .distantPast).isEmpty)
+        #expect(try store("ben").all().isEmpty)
         #expect(await api.received.isEmpty)
 
         await SyncEngine(store: store("ana"), api: api).sync()

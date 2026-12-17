@@ -42,4 +42,11 @@ actor StubVisitAPI: VisitAPI {
             if requests % 2 == 1 { throw URLError(.networkConnectionLost) }
         }
     }
+
+    /// The fake server forgets everything when the app quits, so it has
+    /// nothing to give back.
+    func visits(receivedSince date: Date, skipping offset: Int) async throws -> [ReceivedVisit] {
+        if mode() == .offline { throw URLError(.notConnectedToInternet) }
+        return []
+    }
 }

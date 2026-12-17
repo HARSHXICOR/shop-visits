@@ -10,21 +10,38 @@ struct TodayView: View {
     var body: some View {
         NavigationStack {
             List {
-                if !viewModel.isEmpty {
+                if viewModel.hasVisits {
                     Section {
                         SyncSummaryCard(synced: viewModel.syncedCount, total: viewModel.shownCount,
-                                        isSyncing: viewModel.isSyncing, onSync: viewModel.startSync)
+                                        isSyncing: viewModel.isSyncing, onSync: { viewModel.startSync() })
+                    }
+                }
+                if !viewModel.followUps.isEmpty {
+                    Section("Follow-ups") {
+                        ForEach(viewModel.followUps) { shop in
+                            if let due = shop.followUpDue {
+                                NavigationLink(value: shop.id) {
+                                    FollowUpRow(shop: shop, dueText: viewModel.dueText(due), isDue: viewModel.isDue(due))
+                                }
+                            }
+                        }
                     }
                 }
                 if !viewModel.todays.isEmpty {
                     Section("Today") {
-                        ForEach(viewModel.todays) { VisitRow(visit: $0, status: viewModel.status(of: $0)) }
+                        ForEach(viewModel.todays) { visit in
+                            NavigationLink(value: visit.shopID) {
+                                VisitRow(visit: visit, status: viewModel.status(of: visit))
+                            }
+                        }
                     }
                 }
                 if !viewModel.earlierUnsynced.isEmpty {
                     Section("Earlier, not synced yet") {
-                        ForEach(viewModel.earlierUnsynced) {
-                            VisitRow(visit: $0, status: viewModel.status(of: $0), showsDate: true)
+                        ForEach(viewModel.earlierUnsynced) { visit in
+                            NavigationLink(value: visit.shopID) {
+                                VisitRow(visit: visit, status: viewModel.status(of: visit), showsDate: true)
+                            }
                         }
                     }
                 }
@@ -33,6 +50,7 @@ struct TodayView: View {
             .contentMargins(.horizontal, Spacing.l, for: .scrollContent)
             .overlay { placeholder }
             .navigationTitle("Today's visits")
+            .navigationDestination(for: UUID.self) { ShopHistoryView(viewModel: viewModel, shopID: $0) }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) { accountMenu }
             }

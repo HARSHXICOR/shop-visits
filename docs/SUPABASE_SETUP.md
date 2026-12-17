@@ -3,7 +3,7 @@
 Takes about 15 minutes. Skip it to run the demo.
 
 1. **Create a project** at [supabase.com](https://supabase.com).
-2. **Create the table.** Open SQL Editor, paste `supabase/migrations/20261217000000_create_visits.sql` and run it.
+2. **Create the tables.** Open SQL Editor and run each file in `supabase/migrations`, oldest first.
 3. **Create a Google login.** In [Google Cloud Console](https://console.cloud.google.com), set up the OAuth consent screen, then create an OAuth client ID of type **Web application**. Add this authorised redirect URI:
    `https://<your-project>.supabase.co/auth/v1/callback`
 4. **Turn on Google.** In Supabase, go to Authentication > Sign In / Providers > Google and paste the client ID and client secret. The secret belongs only here, never in this repository.

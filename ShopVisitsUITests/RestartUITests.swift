@@ -40,6 +40,42 @@ final class RestartUITests: XCTestCase {
         attachScreenshot("synced")
     }
 
+    /// Log a follow-up, find it on Today, and clear it by visiting again.
+    @MainActor
+    func testFollowUpIsClearedByTheNextVisit() {
+        continueAfterFailure = false
+        let shop = "Follow \(Int.random(in: 10_000...99_999))"
+        let app = XCUIApplication()
+        app.launchArguments = ["-signalMode", "Online", "-demoSignedIn", "YES"]
+        app.launch()
+
+        XCTAssertTrue(app.buttons["Log visit"].waitForExistence(timeout: 10))
+        app.buttons["Log visit"].tap()
+        let name = app.textFields["Shop name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.tap()
+        name.typeText(shop + "\n")
+        app.buttons["Follow up"].tap()
+        attachScreenshot("followform")
+        app.buttons["Save visit"].tap()
+
+        let followUp = row(shop, status: "Due tomorrow", in: app)
+        XCTAssertTrue(followUp.waitForExistence(timeout: 10))
+        attachScreenshot("followups")
+
+        app.buttons["Log visit"].tap()
+        let suggestion = row(shop, status: "Follow-up", in: app)
+        XCTAssertTrue(suggestion.waitForExistence(timeout: 5))
+        attachScreenshot("offered")
+        suggestion.tap()
+        app.buttons["Order placed"].tap()
+        attachScreenshot("chosen")
+        app.buttons["Save visit"].tap()
+
+        XCTAssertTrue(app.buttons["Log visit"].waitForExistence(timeout: 5))
+        XCTAssertTrue(followUp.waitForNonExistence(timeout: 5))
+    }
+
     @MainActor
     private func row(_ shop: String, status: String, in app: XCUIApplication) -> XCUIElement {
         app.descendants(matching: .any).matching(

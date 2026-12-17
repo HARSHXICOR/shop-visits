@@ -20,20 +20,38 @@ struct SupabaseTests {
         return VisitPayload(visit)
     }
 
-    @Test func sendsARetrySafeInsertAsTheSignedInUser() async throws {
+    @Test func sendsTheShopThenTheVisitAsRetrySafeInserts() async throws {
         FakeServer.reply(201)
         try await api().send(payload)
 
-        let (request, body) = try #require(FakeServer.last)
-        #expect(request.httpMethod == "POST")
-        #expect(request.url?.path() == "/rest/v1/visits")
-        #expect(request.url?.query()?.removingPercentEncoding?.contains("on_conflict=user_id,id") == true)
-        #expect(request.value(forHTTPHeaderField: "Prefer")?.contains("resolution=ignore-duplicates") == true)
-        #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer user-token")
+        let requests = FakeServer.requests
+        #expect(requests.map { $0.0.url?.path() } == ["/rest/v1/shops", "/rest/v1/visits"])
+        for (request, _) in requests {
+            #expect(request.httpMethod == "POST")
+            #expect(request.url?.query()?.removingPercentEncoding?.contains("on_conflict=user_id,id") == true)
+            #expect(request.value(forHTTPHeaderField: "Prefer")?.contains("resolution=ignore-duplicates") == true)
+            #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer user-token")
+        }
 
-        let row = try #require(try JSONSerialization.jsonObject(with: body) as? [String: Any])
-        #expect(Set(row.keys) == ["user_id", "id", "shop_name", "outcome", "note", "created_at"])
-        #expect(row["user_id"] as? String == "ana")
+        let shop = try #require(try JSONSerialization.jsonObject(with: requests[0].1) as? [String: Any])
+        let visit = try #require(try JSONSerialization.jsonObject(with: requests[1].1) as? [String: Any])
+        #expect(Set(shop.keys) == ["user_id", "id", "name", "area"])
+        #expect(Set(visit.keys).subtracting(["follow_up_on"]) == ["user_id", "id", "shop_id", "shop_name", "shop_area", "outcome", "note", "created_at"])
+        #expect(visit["shop_id"] as? String == shop["id"] as? String)
+        #expect(visit["user_id"] as? String == "ana")
+    }
+
+    @Test func readsVisitsInTheFormatPostgresReturns() async throws {
+        FakeServer.reply(200, """
+        [{"user_id":"ana","id":"11111111-0000-0000-0000-000000000000","shop_id":"22222222-0000-0000-0000-000000000000",
+          "shop_name":"Corner Shop","shop_area":"","outcome":"Follow up","note":"","follow_up_on":"2026-12-20",
+          "created_at":"2026-12-17T07:02:00+00:00","received_at":"2026-12-17T07:02:33.229695+00:00"}]
+        """)
+        let visits = try await api().visits(receivedSince: .distantPast, skipping: 0)
+        #expect(visits.first?.visit.followUpOn == "2026-12-20")
+        let seconds = try #require(visits.first).receivedAt.timeIntervalSince(try #require(visits.first).visit.createdAt)
+        #expect(abs(seconds - 33.23) < 0.01)
+        #expect(FakeServer.requests.first?.0.url?.query()?.contains("received_at=gte.") == true)
     }
 
     @Test func aRefusedVisitIsAnError() async throws {
@@ -48,9 +66,9 @@ struct SupabaseTests {
 }
 
 private final class FakeServer: URLProtocol {
-    private static let state = OSAllocatedUnfairLock<(status: Int, last: (URLRequest, Data)?)>(initialState: (201, nil))
-    static var last: (URLRequest, Data)? { state.withLock { $0.last } }
-    static func reply(_ status: Int) { state.withLock { $0 = (status, nil) } }
+    private static let state = OSAllocatedUnfairLock<(status: Int, reply: String, requests: [(URLRequest, Data)])>(initialState: (201, "", []))
+    static var requests: [(URLRequest, Data)] { state.withLock { $0.requests } }
+    static func reply(_ status: Int, _ body: String = "{\"message\":\"test\"}") { state.withLock { $0 = (status, body, []) } }
 
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
@@ -67,9 +85,9 @@ private final class FakeServer: URLProtocol {
             stream.close()
         }
         let received = (request, body)
-        let status = Self.state.withLock { $0.last = received; return $0.status }
+        let (status, reply) = Self.state.withLock { $0.requests.append(received); return ($0.status, $0.reply) }
         client?.urlProtocol(self, didReceive: HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: Data("{\"message\":\"test\"}".utf8))
+        client?.urlProtocol(self, didLoad: Data(reply.utf8))
         client?.urlProtocolDidFinishLoading(self)
     }
 }

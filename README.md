@@ -37,6 +37,9 @@ Tap **Try the demo**. The account menu (top right) then controls the fake networ
 - **Retries** wait 2, 4, 8, 16, 32, then 60 seconds. The app also syncs on opening, on saving, when the network returns, and on **Sync now**.
 - **Visits belong to whoever logged them.** Signing out keeps unsent visits on the phone, and they are only ever sent as that user. The database's row level security refuses anything else.
 - **Signal is only needed to sign in.** After that the saved session opens the app offline.
+- **Shops are recognised.** The form lists open follow-ups and recent shops to pick from, and narrows them as you type. A shop's id is worked out from its name and area, ignoring capitals and spacing, so two phones that add it offline agree. An area tells branches apart.
+- **Follow-ups come back.** A follow-up has a date and stays at the top of Today until a newer visit to that shop. It is worked out from the visits, so there is no separate state to fall out of step.
+- **Nothing to merge.** Visits are added, never edited. Downloading them on a new phone just means adding the ones it lacks.
 - **Older unsynced visits stay visible** under "Earlier, not synced yet", so nothing is stuck out of sight after midnight.
 
 ## Structure
@@ -64,18 +67,26 @@ Views show state and pass on taps. View models hold the screen logic and call th
 
 - `ShopVisitsTests/SyncTests.swift`: saving and reopening the database, failure then recovery, automatic retry delays, lost replies, one failure not blocking other visits, and a visit saved during a sync.
 - `ShopVisitsTests/ViewModelTests.swift`: form rules, a saved visit appearing in the list, and what stays visible after midnight.
+- `ShopVisitsTests/ShopTests.swift`: recognising shops, branches, follow-ups opening and clearing, and downloading to a new phone.
 - `ShopVisitsTests/AccountTests.swift`: one user's visits never appear or sync as another's, and signing out keeps them.
 - `ShopVisitsTests/SupabaseTests.swift`: the exact request sent to Supabase, checked against a fake server.
 - `ShopVisitsTests/DesignSystemTests.swift`: text contrast in light, dark and high contrast.
 - `supabase/test.sh`: the row level security rules on a temporary local Postgres (needs `brew install postgresql@16`).
-- `ShopVisitsUITests/RestartUITests.swift`: logs a visit with no signal, kills the app, reopens it, and checks that the visit is there and then syncs.
+- `ShopVisitsUITests/RestartUITests.swift`: logs a visit with no signal, kills the app, reopens it, and checks that the visit is there and then syncs. Also logs a follow-up and clears it with a second visit.
+
+### Checked by hand on a live Supabase project
+
+- Signed in with Google, logged a visit, and saw it arrive in Postgres.
+- Turned Wi-Fi off and logged a visit. It was listed as "Not synced, will retry", then synced by itself when Wi-Fi came back.
 
 ## Limits, and what I'd do next
 
 - **First change: sync in the background.** Retries run only while the app is open. I'd add `BGTaskScheduler` so visits go out with the phone in a pocket.
 - Tell apart "no signal" and "the server rejected this visit". Both are retried forever today; a rejected visit should ask the agent to fix it.
 - A half-typed form is lost if the app is killed before Save. I'd store drafts.
-- Visits are sent to Supabase but not downloaded, so a new phone starts with an empty list.
+- A misspelt shop becomes a second shop. I'd add a way to merge or rename shops.
+- Shops belong to one agent. A team would need a shared shop list.
+- Follow-ups show in the app but don't send a notification.
 - Before an App Store release: offer a login that meets guideline 4.8, such as Sign in with Apple, and add account deletion.
 - The fake server lives inside the app and forgets what it received when the app quits.
 - No shop photo or screen recording; I kept to the core plus tests.
