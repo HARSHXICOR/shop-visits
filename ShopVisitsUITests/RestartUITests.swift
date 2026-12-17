@@ -8,7 +8,7 @@ final class RestartUITests: XCTestCase {
         continueAfterFailure = false
         let shop = "Shop \(Int.random(in: 10_000...99_999))"
         let app = XCUIApplication()
-        app.launchArguments = ["-signalMode", "No signal", "-demoSignedIn", "NO"]
+        app.launchArguments = ["-forceDemo", "YES", "-signalMode", "No signal", "-demoSignedIn", "NO"]
         app.launch()
 
         let demo = app.buttons["Try the demo"]
@@ -29,12 +29,12 @@ final class RestartUITests: XCTestCase {
         attachScreenshot("offline")
 
         app.terminate()
-        app.launchArguments = ["-signalMode", "No signal", "-demoSignedIn", "YES"]
+        app.launchArguments = ["-forceDemo", "YES", "-signalMode", "No signal", "-demoSignedIn", "YES"]
         app.launch()
         XCTAssertTrue(row(shop, status: "Not synced", in: app).waitForExistence(timeout: 10))
 
         app.terminate()
-        app.launchArguments = ["-signalMode", "Online", "-demoSignedIn", "YES"]
+        app.launchArguments = ["-forceDemo", "YES", "-signalMode", "Online", "-demoSignedIn", "YES"]
         app.launch()
         XCTAssertTrue(row(shop, status: "Synced", in: app).waitForExistence(timeout: 20))
         attachScreenshot("synced")
@@ -46,7 +46,7 @@ final class RestartUITests: XCTestCase {
         continueAfterFailure = false
         let shop = "Follow \(Int.random(in: 10_000...99_999))"
         let app = XCUIApplication()
-        app.launchArguments = ["-signalMode", "Online", "-demoSignedIn", "YES"]
+        app.launchArguments = ["-forceDemo", "YES", "-signalMode", "Online", "-demoSignedIn", "YES"]
         app.launch()
 
         XCTAssertTrue(app.buttons["Log visit"].waitForExistence(timeout: 10))
