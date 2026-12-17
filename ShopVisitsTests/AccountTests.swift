@@ -20,7 +20,7 @@ struct AccountTests {
 
         let api = StubVisitAPI(latency: .zero) { .online }
         await SyncEngine(store: store("ben"), api: api).sync()
-        #expect(try store("ben").visits(since: .distantPast).isEmpty)
+        #expect(try store("ben").all().isEmpty)
         #expect(await api.received.isEmpty)
 
         await SyncEngine(store: store("ana"), api: api).sync()
@@ -37,6 +37,29 @@ struct AccountTests {
         await engine.sync()
         #expect(await api.received.isEmpty)
         #expect(try ana.unsynced().count == 1)
+    }
+
+    @Test func deletingAnAccountClearsOnlyThatUser() async throws {
+        let mine = UUID().uuidString // settings are kept per user
+        try store("ben").add(Visit(shopName: "Ben's shop", outcome: .noOrder, note: ""))
+        try store(mine).add(Visit(shopName: "My shop", outcome: .noOrder, note: ""), photos: [VisitPhoto(kind: .bill, jpeg: Data([1]))])
+        for fails in [true, false] {
+            let auth = ScriptedAuth(events: [AppUser(id: mine, name: "Me", email: nil)], failsToDelete: fails)
+            let session = SessionViewModel(auth: auth) { user in
+                let store = store(user.id)
+                return TodayViewModel(user: user, isDemo: true, store: store,
+                                      engine: SyncEngine(store: store, api: StubVisitAPI(latency: .zero) { .offline },
+                                                         sleep: { _ in throw CancellationError() }))
+            }
+            await session.watchUser()
+            FeatureSettings(userID: mine).finishSetUp()
+            #expect(await session.deleteAccount() == !fails)
+            #expect(try store(mine).all().count == (fails ? 1 : 0)) // nothing is lost if the server didn't answer
+            #expect(FeatureSettings(userID: mine).isSetUp == fails)
+            if case .signedOut = session.state { #expect(!fails) } else { #expect(fails) }
+        }
+        #expect(try container.mainContext.fetchCount(FetchDescriptor<VisitPhoto>()) == 0)
+        #expect(try store("ben").all().count == 1)
     }
 
     @Test func onlyAChangeOfUserReplacesTheScreen() async throws {
@@ -60,6 +83,7 @@ private extension AppUser {
 
 private struct ScriptedAuth: AuthService {
     let events: [AppUser?]
+    var failsToDelete = false
     let isDemo = true
     func users() -> AsyncStream<AppUser?> {
         AsyncStream { continuation in
@@ -69,4 +93,5 @@ private struct ScriptedAuth: AuthService {
     }
     func signIn() async throws {}
     func signOut() async {}
+    func deleteAccount() async throws { if failsToDelete { throw URLError(.notConnectedToInternet) } }
 }

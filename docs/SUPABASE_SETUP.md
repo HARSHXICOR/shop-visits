@@ -3,7 +3,7 @@
 Takes about 15 minutes. Skip it to run the demo.
 
 1. **Create a project** at [supabase.com](https://supabase.com).
-2. **Create the table.** Open SQL Editor, paste `supabase/migrations/20261217000000_create_visits.sql` and run it.
+2. **Create the tables.** Open SQL Editor and run each file in `supabase/migrations`, oldest first.
 3. **Create a Google login.** In [Google Cloud Console](https://console.cloud.google.com), set up the OAuth consent screen, then create an OAuth client ID of type **Web application**. Add this authorised redirect URI:
    `https://<your-project>.supabase.co/auth/v1/callback`
 4. **Turn on Google.** In Supabase, go to Authentication > Sign In / Providers > Google and paste the client ID and client secret. The secret belongs only here, never in this repository.
@@ -26,3 +26,23 @@ To go back to the demo, delete `Config/Supabase.local.xcconfig`.
 1. Sign in, log a visit and wait for "Synced". The row should appear in Table Editor > visits.
 2. Turn off the Mac's Wi-Fi, log another visit, then quit and reopen the app. It should be listed as not synced.
 3. Turn Wi-Fi on. It should sync without a tap.
+
+## Account deletion
+
+**Delete account** in Settings needs the function in `supabase/functions/delete-account`. With the [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started):
+
+```bash
+supabase functions deploy delete-account --project-ref <your-project>
+```
+
+Leave "Verify JWT" on. Until it is deployed, the app says the account wasn't deleted and keeps everything.
+
+## Setting a monthly target
+
+In SQL Editor, with the employee's email and the first day of the month. Sales are in paise, so 50,000 rupees is 5000000:
+
+```sql
+insert into targets (user_id, month, visits, sales_paise)
+select id, '2026-12-01', 100, 5000000 from auth.users where email = 'employee@example.com'
+on conflict (user_id, month) do update set visits = excluded.visits, sales_paise = excluded.sales_paise;
+```

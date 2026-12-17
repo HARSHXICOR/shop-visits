@@ -16,7 +16,9 @@ struct SupabaseConfig {
     }
 
     static var fromBundle: SupabaseConfig? {
-        SupabaseConfig(
+        // UI tests launch with "-forceDemo YES", so they never use a live project.
+        guard !UserDefaults.standard.bool(forKey: "forceDemo") else { return nil }
+        return SupabaseConfig(
             host: Bundle.main.object(forInfoDictionaryKey: "SupabaseHost") as? String,
             publishableKey: Bundle.main.object(forInfoDictionaryKey: "SupabasePublishableKey") as? String
         )

@@ -11,7 +11,8 @@ struct RootView: View {
             case .signedOut:
                 SignInView(session: session)
             case .signedIn(let today):
-                TodayView(viewModel: today) { Task { await session.signOut() } }
+                TodayView(viewModel: today, onSignOut: { Task { await session.signOut() } },
+                          onDeleteAccount: { await session.deleteAccount() })
                     .id(ObjectIdentifier(today))
             }
         }

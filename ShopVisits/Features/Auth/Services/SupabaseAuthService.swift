@@ -25,6 +25,11 @@ struct SupabaseAuthService: AuthService {
         try await client.auth.signInWithOAuth(provider: .google)
     }
 
+    func deleteAccount() async throws {
+        // The server works out whose account it is from the session's token.
+        try await client.functions.invoke("delete-account")
+    }
+
     func signOut() async {
         // Clears the session on this phone first, so it works without signal too.
         try? await client.auth.signOut(scope: .local)
