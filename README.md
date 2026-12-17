@@ -75,11 +75,14 @@ flowchart TD
     subgraph Phone
         V["Views (SwiftUI)"] --> VM["View models"]
         VM --> ST["VisitStore"]
+        VM --> DR["DraftStore"]
         VM --> SE["SyncEngine"]
         VM --> RE["Reminders"]
         VM --> AU["AuthService"]
         SE --> ST
+        BG["iOS background wake-up"] --> SE
         ST --> DB[("SwiftData")]
+        DR --> FI[("Draft files")]
         SE --> API["VisitAPI"]
     end
     API -->|live| PG[("Postgres: shops, visits, targets")]
@@ -96,7 +99,9 @@ flowchart TD
 | `TodayViewModel` | Works out today's list, shops, follow-ups and month progress from the visits |
 | `LogVisitViewModel` | Form rules, suggestions and saving |
 | `VisitStore` | Reads and writes one user's visits. Every write is saved at once |
+| `DraftStore` | Keeps half-typed visits |
 | `SyncEngine` | Sends, downloads and retries |
+| `BackgroundSync` | Asks iOS to wake the app later to send what is left |
 | `VisitAPI` | What the app needs from a server. `SupabaseVisitAPI` is real and `StubVisitAPI` is fake |
 | `AuthService` | Sign-in, with a Google version and a demo version |
 
@@ -104,7 +109,7 @@ flowchart TD
 
 ### Main decisions
 
-1. **Visits are only ever added, never edited.** Two phones can't disagree about a visit, so there is nothing to merge.
+1. **Once the server has a visit, it never changes.** Mistakes are put right by a later visit. Only a visit the server refused can be fixed or deleted. Two phones can't disagree about a visit, so there is nothing to merge.
 2. **Everything else is worked out from the visits.** Shops, contacts, balances, follow-ups and progress have no saved state of their own on the phone that could fall out of step.
 3. **Ids are made on the phone.** Sending the same visit twice gives one row.
 4. **A shop's id comes from its name and area,** ignoring capitals and spacing. Two phones that add the same shop offline get the same id. The area tells branches apart.
@@ -129,6 +134,9 @@ sequenceDiagram
         App->>Server: Send its photos
     else No signal or lost reply
         App->>App: Wait, then send the same ids again
+    else Server refuses the visit
+        Server-->>App: Refused
+        App-->>Agent: Ask to fix or delete it
     end
 ```
 
@@ -160,7 +168,7 @@ Unsynced visits from earlier days stay on Today under "Earlier, not synced yet".
 
 On the phone, SwiftData stores two things:
 
-- **`Visit`**: who, which shop, outcome, note, order items, payment, extra notes, contact, follow-up date and sync state.
+- **`Visit`**: who, which shop, outcome, note, order items, payment, extra notes, contact, balance correction, follow-up date and sync state.
 - **`VisitPhoto`**: a compressed JPEG linked to its visit.
 
 These are worked out from the visits:
@@ -317,6 +325,7 @@ The second needs `brew install postgresql@16`, with its `bin` folder on your `PA
 - Signed in with Google, logged a visit, and saw it arrive in Postgres.
 - Logged a visit with Wi-Fi off. It synced by itself when Wi-Fi came back.
 - Called `delete-account` with missing and forged sign-ins. All were refused.
+- Ran all four migrations. Existing visits were kept, and signed-out users can't read them.
 
 ### Checked on an iPhone 11 (iOS 27.2), in demo mode
 
