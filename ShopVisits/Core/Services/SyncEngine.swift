@@ -71,6 +71,17 @@ final class SyncEngine {
         retryTask = nil
     }
 
+    /// Returns once nothing is being sent.
+    func pause() async {
+        stop()
+        while isSyncing { try? await Task.sleep(for: .milliseconds(50)) }
+    }
+
+    func resume() async {
+        isStopped = false
+        await sync()
+    }
+
     /// 2, 4, 8, 16, 32, then every 60 seconds.
     static func retryDelay(failures: Int) -> Duration {
         .seconds(failures > 5 ? 60 : 1 << max(failures, 1))

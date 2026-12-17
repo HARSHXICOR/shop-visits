@@ -8,6 +8,8 @@ protocol AuthService {
     func users() -> AsyncStream<AppUser?>
     func signIn() async throws
     func signOut() async
+    /// Deletes the user and everything the server has of theirs. Needs signal.
+    func deleteAccount() async throws
 }
 
 /// Lets the app run without a Supabase project.
@@ -29,6 +31,9 @@ final class DemoAuthService: AuthService {
         UserDefaults.standard.set(true, forKey: Self.key)
         changes.continuation.yield(user)
     }
+
+    /// There is no server, so there is only the phone to clear.
+    func deleteAccount() async throws {}
 
     func signOut() async {
         UserDefaults.standard.set(false, forKey: Self.key)

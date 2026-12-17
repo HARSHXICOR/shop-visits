@@ -3,9 +3,16 @@ import SwiftUI
 struct TodayView: View {
     @Bindable var viewModel: TodayViewModel
     let onSignOut: () -> Void
-    @State private var isLogging = false
+    /// Returns false if it couldn't be done.
+    let onDeleteAccount: () async -> Bool
+    @State private var sheet: Sheet?
     @State private var confirmSignOut = false
     @Environment(\.scenePhase) private var scenePhase
+
+    private enum Sheet: Identifiable {
+        case logVisit, settings, firstRun
+        var id: Self { self }
+    }
 
     var body: some View {
         NavigationStack {
@@ -27,8 +34,10 @@ struct TodayView: View {
                         }
                     }
                 }
-                if viewModel.target != nil || viewModel.month.visits > 0 {
-                    Section("This month") { MonthProgressRow(progress: viewModel.month, target: viewModel.target) }
+                if viewModel.features.enabled.contains(.target), viewModel.target != nil || viewModel.month.visits > 0 {
+                    Section("This month") {
+                        MonthProgressRow(progress: viewModel.month, target: viewModel.target, features: viewModel.features.enabled)
+                    }
                 }
                 if viewModel.isEmpty {
                     placeholder.listRowBackground(Color.clear)
@@ -60,11 +69,19 @@ struct TodayView: View {
                 ToolbarItem(placement: .topBarTrailing) { accountMenu }
             }
             .bottomAction {
-                Button { isLogging = true } label: { Label("Log visit", systemImage: "plus") }
+                Button { sheet = .logVisit } label: { Label("Log visit", systemImage: "plus") }
             }
-            .sheet(isPresented: $isLogging) {
-                LogVisitView(viewModel: viewModel.makeLogVisitViewModel())
+            .sheet(item: $sheet) { sheet in
+                switch sheet {
+                case .logVisit: LogVisitView(viewModel: viewModel.makeLogVisitViewModel())
+                case .settings: SettingsView(viewModel: viewModel, isFirstRun: false, onDeleteAccount: onDeleteAccount)
+                case .firstRun:
+                    // However it is closed, the choices shown are the ones in use.
+                    SettingsView(viewModel: viewModel, isFirstRun: true, onDeleteAccount: onDeleteAccount)
+                        .onDisappear { viewModel.features.finishSetUp() }
+                }
             }
+            .onAppear { if !viewModel.features.isSetUp { sheet = .firstRun } }
             .alert("Sign out?", isPresented: $confirmSignOut) {
                 Button("Sign out", role: .destructive, action: onSignOut)
                 Button("Cancel", role: .cancel) {}
@@ -88,6 +105,7 @@ struct TodayView: View {
                         ForEach(SignalMode.allCases) { Text($0.rawValue).tag($0) }
                     }
                 }
+                Button("Settings", systemImage: "gearshape") { sheet = .settings }
                 Button("Sign out", systemImage: "rectangle.portrait.and.arrow.right") {
                     if viewModel.unsyncedCount > 0 { confirmSignOut = true } else { onSignOut() }
                 }

@@ -31,12 +31,18 @@ struct Reminder: Equatable {
 protocol ReminderScheduling: AnyObject {
     /// Replaces every waiting reminder. `asking` may show the permission prompt.
     func replace(with reminders: [Reminder], asking: Bool)
+    /// True if the user has refused notifications in iOS.
+    func isDenied() async -> Bool
 }
 
 /// Local notifications, so they arrive without signal.
 @MainActor
 final class NotificationReminders: ReminderScheduling {
     private var current: Task<Void, Never>?
+
+    func isDenied() async -> Bool {
+        await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .denied
+    }
 
     func replace(with reminders: [Reminder], asking: Bool) {
         let previous = current

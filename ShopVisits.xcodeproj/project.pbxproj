@@ -14,6 +14,7 @@
 		19C8333D0686310861AF5E31 /* StubVisitAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3D15636C58FB736B29D09CC /* StubVisitAPI.swift */; };
 		1A44D96A76CD5B0CE59F6993 /* RestartUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 141A9FFD45EC9616420C7573 /* RestartUITests.swift */; };
 		1E509A4219FE0B50E49175A4 /* DesignSystemTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 15E6CFD5C895816BC7EA7F10 /* DesignSystemTests.swift */; };
+		230E45231EF3FD313C419187 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79CAB978D79B0F7EAB1F88AF /* SettingsView.swift */; };
 		2F0CC9306E83821DD022BBF3 /* SyncSummaryCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = A841E70873435E7FDA0D8162 /* SyncSummaryCard.swift */; };
 		32BEBA61484BC713581BAA65 /* PhotoSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02AADBA861220FD05BAAF8B9 /* PhotoSection.swift */; };
 		380B6018E09659B430E45665 /* OrderItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03F3B8BEEB4790DF71FFE18C /* OrderItem.swift */; };
@@ -53,6 +54,7 @@
 		BF1F54F53B756997BB7F2017 /* FollowUpReminders.swift in Sources */ = {isa = PBXBuildFile; fileRef = 19DA0F0558A63556FD6150AB /* FollowUpReminders.swift */; };
 		C112CFFC91D9E468730F9B8F /* SessionViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6AD65E1C67EF37E31AC19C0 /* SessionViewModel.swift */; };
 		C32EFABA2E2C8531E472F600 /* SignInView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 72594AE0AF35ABB660BA702A /* SignInView.swift */; };
+		C5A060958E262D81A0508C25 /* FeatureSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CC5ABC629805EE827902BAB /* FeatureSettings.swift */; };
 		C6813E30AB925A6EE82695A9 /* Visit.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78B7A16AE44A6661570493C5 /* Visit.swift */; };
 		CBF8590121F73358B95D8F8D /* TargetCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3220693731A31B18D0F1115 /* TargetCache.swift */; };
 		CFB657A0A68713F5B1FF3507 /* SupabaseConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 099DDBBB932A75A03BB8D361 /* SupabaseConfig.swift */; };
@@ -92,6 +94,7 @@
 		06E53A0AB2A55AE89998CB9E /* PhotoCompressor.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PhotoCompressor.swift; sourceTree = "<group>"; };
 		0865CA59CF9FCD399DE5F52E /* AuthService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthService.swift; sourceTree = "<group>"; };
 		099DDBBB932A75A03BB8D361 /* SupabaseConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SupabaseConfig.swift; sourceTree = "<group>"; };
+		0CC5ABC629805EE827902BAB /* FeatureSettings.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = FeatureSettings.swift; sourceTree = "<group>"; };
 		0D1476F60509FE17233C1E81 /* DayString.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DayString.swift; sourceTree = "<group>"; };
 		11DC89C9D1AC8DA6F4EDA506 /* Buttons.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Buttons.swift; sourceTree = "<group>"; };
 		11EF82CFC72DD16B24AA33F7 /* VisitAPI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VisitAPI.swift; sourceTree = "<group>"; };
@@ -117,6 +120,7 @@
 		72594AE0AF35ABB660BA702A /* SignInView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignInView.swift; sourceTree = "<group>"; };
 		77067691196988F2A4A76183 /* VisitRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VisitRow.swift; sourceTree = "<group>"; };
 		78B7A16AE44A6661570493C5 /* Visit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Visit.swift; sourceTree = "<group>"; };
+		79CAB978D79B0F7EAB1F88AF /* SettingsView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		7C24613839670784BFC092F0 /* SupabaseAuthService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SupabaseAuthService.swift; sourceTree = "<group>"; };
 		8230D4A46FA025353EBC9460 /* SyncEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncEngine.swift; sourceTree = "<group>"; };
 		8525F5E3AC142615910E6E16 /* VisitDetails.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = VisitDetails.swift; sourceTree = "<group>"; };
@@ -142,7 +146,7 @@
 		E35329AEDBF341E7F396AD13 /* ShopHistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShopHistoryView.swift; sourceTree = "<group>"; };
 		E3A81472A4AFB330C5BCBC20 /* TodayViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayViewModel.swift; sourceTree = "<group>"; };
 		E9CB8F6952868EA5B2E7E26D /* StatusBadge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatusBadge.swift; sourceTree = "<group>"; };
-		EBA5CBB0F9791DDA5CF5C7AD /* ShopVisits.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = ShopVisits.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		EBA5CBB0F9791DDA5CF5C7AD /* ShopVisits.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ShopVisits.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		ECBC6D4605487BC0955706ED /* ShopVisitsApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShopVisitsApp.swift; sourceTree = "<group>"; };
 		EF3659D1C49A5BBA2BB527DD /* GoldenSplit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoldenSplit.swift; sourceTree = "<group>"; };
 		F089767B9711B26450139877 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
@@ -220,6 +224,7 @@
 			children = (
 				EBF2A296A810C832F8E83A36 /* Auth */,
 				9588533CD165F4C48D34BCD9 /* Visits */,
+				FA7C977A8B8EF4E3886FC533 /* Settings */,
 			);
 			path = Features;
 			sourceTree = "<group>";
@@ -421,6 +426,16 @@
 			path = Resources;
 			sourceTree = "<group>";
 		};
+		FA7C977A8B8EF4E3886FC533 /* Settings */ = {
+			isa = PBXGroup;
+			children = (
+				0CC5ABC629805EE827902BAB /* FeatureSettings.swift */,
+				79CAB978D79B0F7EAB1F88AF /* SettingsView.swift */,
+			);
+			name = Settings;
+			path = Settings;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -600,6 +615,8 @@
 				E104BFF75FACC617384F411C /* VisitDetails.swift in Sources */,
 				4775D9A548401F92D413958F /* ContactRow.swift in Sources */,
 				B3E38D896633F13FF8A23CEE /* MonthProgressRow.swift in Sources */,
+				C5A060958E262D81A0508C25 /* FeatureSettings.swift in Sources */,
+				230E45231EF3FD313C419187 /* SettingsView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

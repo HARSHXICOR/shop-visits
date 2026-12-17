@@ -4,12 +4,17 @@ import SwiftUI
 struct MonthProgressRow: View {
     let progress: MonthProgress
     let target: MonthlyTarget?
+    let features: Set<Feature>
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.m) {
             goal("Visits", value: progress.visits, of: target?.visits) { $0.formatted() }
-            goal("Sales", value: progress.salesPaise, of: target?.salesPaise, text: Money.text)
-            goal("Collected", value: progress.collectedPaise, of: nil, text: Money.text)
+            if features.contains(.orders) {
+                goal("Sales", value: progress.salesPaise, of: target?.salesPaise, text: Money.text)
+            }
+            if features.contains(.payments) {
+                goal("Collected", value: progress.collectedPaise, of: nil, text: Money.text)
+            }
         }
         .padding(.vertical, Spacing.s)
     }

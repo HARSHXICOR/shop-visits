@@ -27,6 +27,16 @@ To go back to the demo, delete `Config/Supabase.local.xcconfig`.
 2. Turn off the Mac's Wi-Fi, log another visit, then quit and reopen the app. It should be listed as not synced.
 3. Turn Wi-Fi on. It should sync without a tap.
 
+## Account deletion
+
+**Delete account** in Settings needs the function in `supabase/functions/delete-account`. With the [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started):
+
+```bash
+supabase functions deploy delete-account --project-ref <your-project>
+```
+
+Leave "Verify JWT" on. Until it is deployed, the app says the account wasn't deleted and keeps everything.
+
 ## Setting a monthly target
 
 In SQL Editor, with the employee's email and the first day of the month. Sales are in paise, so 50,000 rupees is 5000000:

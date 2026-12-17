@@ -3,10 +3,10 @@ import SwiftUI
 
 struct PhotoSection: View {
     let viewModel: LogVisitViewModel
-    @State private var kind = PhotoKind.shelf
+    @Binding var kind: PhotoKind
+    @Binding var isTakingPhoto: Bool
+    @Binding var cameraDenied: Bool
     @State private var picked: PhotosPickerItem?
-    @State private var isTakingPhoto = false
-    @State private var cameraDenied = false
 
     var body: some View {
         Section {
@@ -35,28 +35,37 @@ struct PhotoSection: View {
                 PhotosPicker(selection: $picked, matching: .images) {
                     Label("Choose photo", systemImage: "photo.on.rectangle")
                 }
+                .onChange(of: picked) { _, item in
+                    guard let item else { return }
+                    picked = nil
+                    let kind = kind
+                    Task { await viewModel.addPhoto(kind) { try await item.loadTransferable(type: Data.self) } }
+                }
             }
         } header: {
             Text("Photos")
         } footer: {
             Text("Up to \(VisitLimits.photos). They upload when there is signal.")
         }
-        .onChange(of: picked) { _, item in
-            guard let item else { return }
-            picked = nil
-            let kind = kind
-            Task { await viewModel.addPhoto(kind) { try await item.loadTransferable(type: Data.self) } }
-        }
-        .fullScreenCover(isPresented: $isTakingPhoto) {
+    }
+
+    private func openCamera() async {
+        if await AVCaptureDevice.requestAccess(for: .video) { isTakingPhoto = true } else { cameraDenied = true }
+    }
+}
+
+extension View {
+    /// Attach this to the whole form. On a Section, SwiftUI repeats it for every
+    /// row, and the competing presentations close the form.
+    func camera(isPresented: Binding<Bool>, isDenied: Binding<Bool>, onPhoto: @escaping (UIImage) -> Void) -> some View {
+        fullScreenCover(isPresented: isPresented) {
             CameraView { image in
-                isTakingPhoto = false
-                guard let image else { return }
-                let kind = kind
-                Task { await viewModel.addPhoto(kind) { image.jpegData(compressionQuality: 0.9) } }
+                isPresented.wrappedValue = false
+                if let image { onPhoto(image) }
             }
             .ignoresSafeArea()
         }
-        .alert("Camera access is off", isPresented: $cameraDenied) {
+        .alert("Camera access is off", isPresented: isDenied) {
             Button("Open Settings") {
                 if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
             }
@@ -64,10 +73,6 @@ struct PhotoSection: View {
         } message: {
             Text("Allow the camera in Settings, or choose a photo you already have.")
         }
-    }
-
-    private func openCamera() async {
-        if await AVCaptureDevice.requestAccess(for: .video) { isTakingPhoto = true } else { cameraDenied = true }
     }
 }
 

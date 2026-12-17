@@ -41,9 +41,12 @@ A field agent visits small shops all day, often without signal. The app lets the
 | F23 | Record a payment on any visit and show what the shop owes | Added | `FieldWorkTests`, UI test |
 | F24 | Note stock and competitors | Added | Database: `supabase/test.sh`. Form: not tested |
 | F25 | Keep a shop's contact, with buttons to call and open WhatsApp | Added | Numbers and links: `FieldWorkTests`. Opening them: not tested |
-| F26 | Attach up to 6 photos, shrink them, and upload them after the visit | Added | `FieldWorkTests`, `SupabaseTests`. Camera: not tested |
+| F26 | Attach up to 6 photos, shrink them, and upload them after the visit | Added | `FieldWorkTests`, `SupabaseTests`. Opening and closing the camera: UI test. Taking a photo with it: not tested |
 | F27 | Notify at 9 am on the day follow-ups are due | Added | Which reminders: `FieldWorkTests`. Delivery: not tested |
 | F28 | Show the month's visits and sales against a target | Added | `FieldWorkTests`, `SupabaseTests` |
+| F29 | Let each user switch optional features off and on, at first sign-in and in Settings, without deleting anything | Added | `FieldWorkTests`, UI test |
+| F30 | Delete the account and all its data from Settings, after a confirmation | Added | `AccountTests`, `supabase/test.sh`, UI test in demo mode |
+| F31 | Show the app version in Settings | Added | UI test screenshot |
 
 Outcomes: Order placed, No order, Follow up, Shop closed.
 
@@ -105,4 +108,4 @@ On the server, `visits` holds these fields except photos and the last two, plus 
 - Sync stops while the app is in the background.
 - A visit the server rejects is retried forever.
 - A half-typed form is lost if the app is killed.
-- An App Store release would need a login that meets guideline 4.8, such as Sign in with Apple, and account deletion.
+- An App Store release would need a login that meets guideline 4.8, such as Sign in with Apple.

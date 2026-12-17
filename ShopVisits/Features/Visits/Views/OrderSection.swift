@@ -44,7 +44,7 @@ struct OrderSection: View {
             if viewModel.orderTotal > 0 {
                 Text("Order total: \(Money.text(viewModel.orderTotal))")
             } else {
-                Text("Optional. Add items to track what the shop owes.")
+                Text(viewModel.features.showsBalance ? "Optional. Add items to track what the shop owes." : "Optional.")
             }
         }
     }

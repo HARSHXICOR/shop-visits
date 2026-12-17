@@ -36,13 +36,17 @@ final class LogVisitViewModel {
     private var filledContact = ShopContact()
     /// Items ordered before, at their latest price, to add with one tap.
     let pastItems: [OrderItem]
+    /// The optional parts of the form to show.
+    let features: Set<Feature>
     private let onSaved: (Outcome) -> Void
 
     init(store: VisitStore, shops: [Shop] = [], shop: Shop? = nil, pastItems: [OrderItem] = [],
+         features: Set<Feature> = Set(Feature.allCases),
          today: Date = Calendar.current.startOfDay(for: .now), onSaved: @escaping (Outcome) -> Void) {
         self.store = store
         self.shops = shops
         self.pastItems = pastItems
+        self.features = features
         self.today = today
         self.onSaved = onSaved
         isShopFixed = shop != nil
@@ -114,6 +118,7 @@ final class LogVisitViewModel {
 
     /// What the shop will owe once this visit is saved. nil if nothing is owed or changes.
     var balanceAfter: Int? {
+        guard features.showsBalance else { return nil }
         let before = knownShop?.balancePaise ?? 0
         let after = before + orderTotal - (collectedPaise ?? 0)
         return before == 0 && after == 0 ? nil : after

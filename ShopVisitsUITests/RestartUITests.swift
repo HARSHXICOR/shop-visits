@@ -8,7 +8,7 @@ final class RestartUITests: XCTestCase {
         continueAfterFailure = false
         let shop = "Shop \(Int.random(in: 10_000...99_999))"
         let app = XCUIApplication()
-        app.launchArguments = ["-forceDemo", "YES", "-signalMode", "No signal", "-demoSignedIn", "NO"]
+        app.launchArguments = ["-forceDemo", "YES", "-setUp-demo", "YES", "-signalMode", "No signal", "-demoSignedIn", "NO"]
         app.launch()
 
         let demo = app.buttons["Try the demo"]
@@ -31,13 +31,13 @@ final class RestartUITests: XCTestCase {
         attachScreenshot("offline")
 
         app.terminate()
-        app.launchArguments = ["-forceDemo", "YES", "-signalMode", "No signal", "-demoSignedIn", "YES"]
+        app.launchArguments = ["-forceDemo", "YES", "-setUp-demo", "YES", "-signalMode", "No signal", "-demoSignedIn", "YES"]
         app.launch()
         XCTAssertTrue(app.buttons["Log visit"].waitForExistence(timeout: 10))
         scroll(to: row(shop, status: "Not synced", in: app), in: app)
 
         app.terminate()
-        app.launchArguments = ["-forceDemo", "YES", "-signalMode", "Online", "-demoSignedIn", "YES"]
+        app.launchArguments = ["-forceDemo", "YES", "-setUp-demo", "YES", "-signalMode", "Online", "-demoSignedIn", "YES"]
         app.launch()
         XCTAssertTrue(app.buttons["Log visit"].waitForExistence(timeout: 10))
         scroll(to: row(shop, status: "", in: app), in: app)
@@ -51,7 +51,7 @@ final class RestartUITests: XCTestCase {
         continueAfterFailure = false
         let shop = "Follow \(Int.random(in: 10_000...99_999))"
         let app = XCUIApplication()
-        app.launchArguments = ["-forceDemo", "YES", "-signalMode", "Online", "-demoSignedIn", "YES"]
+        app.launchArguments = ["-forceDemo", "YES", "-setUp-demo", "YES", "-signalMode", "Online", "-demoSignedIn", "YES"]
         app.launch()
 
         XCTAssertTrue(app.buttons["Log visit"].waitForExistence(timeout: 10))
@@ -64,7 +64,7 @@ final class RestartUITests: XCTestCase {
         attachScreenshot("followform")
         app.buttons["Save visit"].tap()
 
-        allowNotificationsIfAsked()
+        allowIfAsked()
         let followUp = row(shop, status: "Due tomorrow", in: app)
         XCTAssertTrue(followUp.waitForExistence(timeout: 10))
         attachScreenshot("followups")
@@ -88,7 +88,7 @@ final class RestartUITests: XCTestCase {
         continueAfterFailure = false
         let shop = "Order \(Int.random(in: 10_000...99_999))"
         let app = XCUIApplication()
-        app.launchArguments = ["-forceDemo", "YES", "-signalMode", "Online", "-demoSignedIn", "YES"]
+        app.launchArguments = ["-forceDemo", "YES", "-setUp-demo", "YES", "-signalMode", "Online", "-demoSignedIn", "YES"]
         app.launch()
         XCTAssertTrue(app.buttons["Log visit"].waitForExistence(timeout: 10))
         app.buttons["Log visit"].tap()
@@ -126,6 +126,107 @@ final class RestartUITests: XCTestCase {
         attachScreenshot("shop")
     }
 
+    /// The camera opens over the form, and closing it leaves the form as it was.
+    @MainActor
+    func testCameraReturnsToTheForm() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-forceDemo", "YES", "-setUp-demo", "YES", "-signalMode", "Online", "-demoSignedIn", "YES"]
+        app.launch()
+        XCTAssertTrue(app.buttons["Log visit"].waitForExistence(timeout: 10))
+        app.buttons["Log visit"].tap()
+        let name = app.textFields["Shop name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.tap()
+        name.typeText("Camera shop\n")
+        app.buttons["No order"].tap()
+        scroll(to: app.buttons["Choose photo"], in: app)
+        let take = app.buttons["Take photo"]
+        try XCTSkipUnless(take.exists, "This device has no camera")
+        take.tap()
+        allowIfAsked()
+
+        let shutter = app.descendants(matching: .any)["PhotoCapture"]
+        XCTAssertTrue(shutter.waitForExistence(timeout: 10))
+        sleep(2) // long enough for the form to have closed, as it once did
+        XCTAssertTrue(shutter.exists)
+        attachScreenshot("camera")
+        // The camera's own close button, at the bottom left.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.145, dy: 0.933)).tap()
+        XCTAssertTrue(shutter.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(take.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Save visit"].isEnabled) // the name and outcome are still there
+        attachScreenshot("aftercamera")
+    }
+
+    /// The first-run screen's choices shape the form, and Settings changes them.
+    @MainActor
+    func testFeaturesCanBeSwitchedOffAndOn() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-forceDemo", "YES", "-setUp-demo", "NO", "-signalMode", "Online", "-demoSignedIn", "YES"]
+        app.launch()
+        XCTAssertTrue(app.navigationBars["Choose what you need"].waitForExistence(timeout: 10))
+        attachScreenshot("firstrun")
+        setPhotos(on: false, in: app)
+        app.buttons["Start"].tap()
+        XCTAssertFalse(formOffersPhotos(in: app))
+
+        app.buttons["Account"].tap()
+        app.buttons["Settings"].tap()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+        setPhotos(on: true, in: app)
+        attachScreenshot("settings")
+        app.buttons["Done"].tap()
+        XCTAssertTrue(formOffersPhotos(in: app))
+
+        // Deleting the demo account clears the phone and returns to sign-in.
+        app.buttons["Account"].tap()
+        app.buttons["Settings"].tap()
+        let delete = app.buttons["Delete account"]
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+        if !delete.exists || !delete.isHittable { app.swipeUp() }
+        attachScreenshot("account")
+        delete.tap()
+        let alert = app.alerts["Delete your account?"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        attachScreenshot("deleteconfirm")
+        alert.buttons["Delete account"].tap()
+        XCTAssertTrue(app.buttons["Try the demo"].waitForExistence(timeout: 10))
+    }
+
+    @MainActor
+    private func setPhotos(on isOn: Bool, in app: XCUIApplication) {
+        let photos = app.switches.matching(NSPredicate(format: "label BEGINSWITH 'Photos'")).firstMatch
+        XCTAssertTrue(photos.waitForExistence(timeout: 5))
+        let value = isOn ? "1" : "0"
+        // The row is one wide element; the switch itself is at its right edge.
+        if photos.value as? String != value {
+            photos.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+        }
+        XCTAssertEqual(photos.value as? String, value)
+    }
+
+    @MainActor
+    private func formOffersPhotos(in app: XCUIApplication) -> Bool {
+        XCTAssertTrue(app.buttons["Log visit"].waitForExistence(timeout: 5))
+        app.buttons["Log visit"].tap()
+        XCTAssertTrue(app.textFields["Shop name"].waitForExistence(timeout: 5))
+        // The note comes after the photos, so reaching it means they were passed.
+        let note = app.descendants(matching: .any)["Note, optional"].firstMatch
+        var found = false
+        for _ in 0..<8 where !found && !(note.exists && note.isHittable) {
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
+            start.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)))
+            found = app.buttons["Choose photo"].exists
+        }
+        XCTAssertTrue(found || note.exists)
+        found = found || app.buttons["Choose photo"].exists
+        app.buttons["Cancel"].tap()
+        XCTAssertTrue(app.buttons["Save visit"].waitForNonExistence(timeout: 5))
+        return found
+    }
+
     /// Until the element is clear of the button pinned to the bottom, which
     /// would otherwise take the tap.
     @MainActor
@@ -144,7 +245,7 @@ final class RestartUITests: XCTestCase {
     }
 
     @MainActor
-    private func allowNotificationsIfAsked() {
+    private func allowIfAsked() {
         let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
         if allow.waitForExistence(timeout: 5) { allow.tap() }
     }

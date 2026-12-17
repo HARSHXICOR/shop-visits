@@ -101,6 +101,12 @@ struct VisitStore {
         try save()
     }
 
+    /// Only for a deleted account. Photos go with their visits.
+    func deleteEverything() throws {
+        for visit in try all() { context.delete(visit) }
+        try save()
+    }
+
     private func save() throws {
         do {
             try context.save()

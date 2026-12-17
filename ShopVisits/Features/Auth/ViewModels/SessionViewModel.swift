@@ -46,6 +46,23 @@ final class SessionViewModel {
         await auth.signOut()
     }
 
+    /// Returns false, with nothing deleted from this phone, if the server
+    /// didn't confirm it.
+    func deleteAccount() async -> Bool {
+        guard case .signedIn(let today) = state else { return false }
+        await today.pauseSync() // a photo sent meanwhile would outlive the account
+        do {
+            try await auth.deleteAccount()
+        } catch {
+            today.resumeSync()
+            return false
+        }
+        show(nil) // before erasing, so no screen still shows what is erased
+        today.eraseFromPhone()
+        await auth.signOut()
+        return true
+    }
+
     private func show(_ user: AppUser?) {
         guard let user else {
             stopCurrent()

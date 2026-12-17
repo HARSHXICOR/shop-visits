@@ -17,12 +17,12 @@ struct ShopHistoryView: View {
                     Text("Log a new visit to clear it.").font(.subheadline).foregroundStyle(.secondary)
                 }
             }
-            if let shop, shop.balancePaise != 0 {
+            if let shop, shop.balancePaise != 0, viewModel.features.enabled.showsBalance {
                 Section("Balance") {
                     Text(BalanceText.make(shop.balancePaise)).font(.headline)
                 }
             }
-            if let shop, !shop.contact.isEmpty {
+            if let shop, !shop.contact.isEmpty, viewModel.features.enabled.contains(.contacts) {
                 Section("Contact") { ContactRow(contact: shop.contact) }
             }
             Section(shop.map { $0.area.isEmpty ? "Visits" : $0.area } ?? "Visits") {

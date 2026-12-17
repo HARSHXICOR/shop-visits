@@ -220,6 +220,47 @@ struct FieldWorkTests {
         #expect(Reminder.plan(for: today.shops, now: early.addingTimeInterval(7200)).count == 1) // past 9
     }
 
+    // MARK: Settings
+
+    @Test func choicesAreKeptForEachUser() {
+        let settings = FeatureSettings(userID: userID)
+        #expect(!settings.isSetUp)
+        #expect(settings.enabled == Set(Feature.allCases).subtracting([.notes]))
+        settings.set(.photos, on: false)
+        settings.set(.notes, on: true)
+        settings.finishSetUp()
+        let reopened = FeatureSettings(userID: userID)
+        #expect(reopened.isSetUp)
+        #expect(reopened.enabled == Set(Feature.allCases).subtracting([.photos]))
+        #expect(FeatureSettings(userID: UUID().uuidString).enabled.contains(.photos))
+    }
+
+    @Test func switchingOffHidesButNeverDeletes() throws {
+        let (today, _) = today()
+        let first = form(today)
+        first.contact.phone = "9876543210"
+        first.addItem(OrderItem(name: "Tea", quantity: 1, pricePaise: 120_00))
+        #expect(first.save())
+
+        for feature in Feature.allCases { today.setFeature(feature, on: false) }
+        let second = form(today, "Corner Shop", .noOrder)
+        #expect(second.features.isEmpty)
+        #expect(second.balanceAfter == nil)
+        #expect(second.save())
+        #expect(today.shops.first?.contact.phone == "9876543210")
+        #expect(today.shops.first?.balancePaise == 120_00)
+    }
+
+    @Test func switchingRemindersOffCancelsThem() {
+        let reminders = FakeReminders()
+        let (today, _) = today(reminders: reminders)
+        #expect(form(today, "Corner Shop", .followUp).save())
+        today.setFeature(.reminders, on: false)
+        #expect(reminders.waiting.isEmpty)
+        today.setFeature(.reminders, on: true)
+        #expect(reminders.waiting.count == 1)
+    }
+
     @Test func remindersFollowTheVisitsAndStopAtSignOut() {
         let reminders = FakeReminders()
         let (today, _) = today(reminders: reminders)
@@ -237,6 +278,7 @@ struct FieldWorkTests {
 private final class FakeReminders: ReminderScheduling {
     var waiting: [Reminder] = []
     var asked = false
+    func isDenied() async -> Bool { false }
     func replace(with reminders: [Reminder], asking: Bool) {
         waiting = reminders
         asked = asked || asking

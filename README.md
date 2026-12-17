@@ -44,6 +44,8 @@ Tap **Try the demo**. The account menu (top right) then controls the fake networ
 - **Contacts, stock and competitors.** A shop's owner and number carry over to the next visit, with buttons to call or open WhatsApp. Numbers without a country code are taken as Indian.
 - **Reminders.** One notification at 9 am on a day with follow-ups, naming the shops. They are set on the phone, so they need no signal. Permission is asked when the first follow-up is saved.
 - **Targets.** Today shows the month's visits and sales against a target the company sets on the server.
+- **Only what you need.** Order items, payments, photos, contacts, reminders, monthly progress and extra notes can each be switched off, on first sign-in or later in Settings. That hides them and deletes nothing. Choices are kept per user on the phone.
+- **Deleting an account** is in Settings. The `delete-account` function on the server removes the user's photos, then the user and everything of theirs. The phone is cleared only after the server confirms.
 - **Nothing to merge.** Visits are added, never edited. Downloading them on a new phone just means adding the ones it lacks.
 - **Older unsynced visits stay visible** under "Earlier, not synced yet", so nothing is stuck out of sight after midnight.
 
@@ -96,6 +98,6 @@ Views show state and pass on taps. View models hold the screen logic and call th
 - A balance starts at zero. There is no way to enter what a shop owed before, and a wrong amount can't be edited, only balanced by a later visit.
 - Items are typed or picked from earlier orders. A company would want its own product and price list.
 - Targets are set in the Supabase dashboard, as there is no manager's screen.
-- Before an App Store release: offer a login that meets guideline 4.8, such as Sign in with Apple, and add account deletion.
+- Before an App Store release: offer a login that meets guideline 4.8, such as Sign in with Apple.
 - The fake server lives inside the app and forgets what it received when the app quits.
 - No screen recording.

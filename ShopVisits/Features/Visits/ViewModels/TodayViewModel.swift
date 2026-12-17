@@ -15,6 +15,7 @@ final class TodayViewModel {
 
     let user: AppUser
     let isDemo: Bool
+    let features: FeatureSettings
 
     /// Today's visits and any older unsynced ones.
     private var visits: [Visit] = []
@@ -30,12 +31,14 @@ final class TodayViewModel {
     @ObservationIgnored private let now: () -> Date
 
     init(user: AppUser, isDemo: Bool, store: VisitStore, engine: SyncEngine,
-         reminders: (any ReminderScheduling)? = nil, now: @escaping () -> Date = { .now }) {
+         reminders: (any ReminderScheduling)? = nil, features: FeatureSettings? = nil,
+         now: @escaping () -> Date = { .now }) {
         self.user = user
         self.isDemo = isDemo
         self.store = store
         self.engine = engine
         self.reminders = reminders
+        self.features = features ?? FeatureSettings(userID: user.id)
         targets = TargetCache(ownerID: user.id)
         self.now = now
         reload()
@@ -77,11 +80,20 @@ final class TodayViewModel {
             month = MonthProgress(visits: all, since: DayString.startOfMonth(day))
             target = targets.load(month: DayString.month(of: day))
             loadFailed = false
-            reminders?.replace(with: Reminder.plan(for: shops, now: now()), asking: askingForReminders)
+            let plan = features.enabled.contains(.reminders) ? Reminder.plan(for: shops, now: now()) : []
+            reminders?.replace(with: plan, asking: askingForReminders)
         } catch {
             loadFailed = true
         }
     }
+
+    func setFeature(_ feature: Feature, on isOn: Bool) {
+        features.set(feature, on: isOn)
+        // Reminders are the only one that does something outside the app.
+        if feature == .reminders { reload(askingForReminders: isOn) }
+    }
+
+    func notificationsDenied() async -> Bool { await reminders?.isDenied() ?? false }
 
     func appBecameActive() {
         reload()
@@ -96,6 +108,20 @@ final class TodayViewModel {
     func stop() {
         engine.stop()
         reminders?.replace(with: [], asking: false) // they name this user's shops
+    }
+
+    func pauseSync() async { await engine.pause() }
+    func resumeSync() { Task { await engine.resume() } }
+
+    /// Once the account is gone. Other users' visits on this phone stay.
+    func eraseFromPhone() {
+        visits = []
+        visitsByShop = [:]
+        shops = []
+        // If this fails the visits stay hidden, as nobody can sign in as this user.
+        try? store.deleteEverything()
+        targets.save(nil)
+        features.forget()
     }
 
     func syncWhenNetworkReturns() async {
@@ -119,7 +145,8 @@ final class TodayViewModel {
     func isDue(_ due: Date) -> Bool { due <= day }
 
     func makeLogVisitViewModel(for shop: Shop? = nil) -> LogVisitViewModel {
-        LogVisitViewModel(store: store, shops: shops, shop: shop, pastItems: pastItems, today: day) { [weak self] outcome in
+        LogVisitViewModel(store: store, shops: shops, shop: shop, pastItems: pastItems,
+                          features: features.enabled, today: day) { [weak self] outcome in
             // Asked here, where it is clear what the reminder is for.
             self?.reload(askingForReminders: outcome == .followUp)
             self?.startSync()
