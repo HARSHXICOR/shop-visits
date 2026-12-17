@@ -18,7 +18,7 @@ struct ViewModelTests {
     }
 
     @Test func formNeedsAShopNameAndAnOutcome() throws {
-        let form = LogVisitViewModel(store: store) {}
+        let form = LogVisitViewModel(store: store) { _ in }
         form.shopName = "   "
         form.outcome = .noOrder
         #expect(!form.canSave)
@@ -31,7 +31,7 @@ struct ViewModelTests {
     }
 
     @Test func formRefusesTextTheDatabaseWouldReject() {
-        let form = LogVisitViewModel(store: store) {}
+        let form = LogVisitViewModel(store: store) { _ in }
         form.outcome = .noOrder
         form.shopName = String(repeating: "a", count: VisitLimits.shopName)
         #expect(form.canSave)

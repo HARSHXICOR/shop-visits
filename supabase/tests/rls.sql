@@ -9,6 +9,14 @@ create schema auth;
 create table auth.users (id uuid primary key);
 create function auth.uid() returns uuid language sql stable as
   $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+create schema storage;
+create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
+create table storage.objects (bucket_id text references storage.buckets, name text, primary key (bucket_id, name));
+alter table storage.objects enable row level security;
+create function storage.foldername(name text) returns text[] language sql immutable as
+  $$ select (string_to_array(name, '/'))[1 : array_length(string_to_array(name, '/'), 1) - 1] $$;
+grant usage on schema storage to anon, authenticated;
+grant all on storage.objects to anon, authenticated;
 grant usage on schema auth, public to anon, authenticated;
 alter default privileges in schema public grant all on tables to anon, authenticated;
 
@@ -24,6 +32,9 @@ insert into visits (user_id, id, shop_name, outcome, created_at) values
   ('cccccccc-0000-0000-0000-000000000000', gen_random_uuid(), ' corner  shop', 'No order', now());
 
 \ir ../migrations/20261217120000_add_shops_and_follow_ups.sql
+\ir ../migrations/20261217180000_add_orders_photos_and_targets.sql
+insert into targets values ('aaaaaaaa-0000-0000-0000-000000000000', '2026-12-01', 100, 5000000),
+  ('bbbbbbbb-0000-0000-0000-000000000000', '2026-12-01', 50, 100);
 
 create function public.expect_error(name text, code text, statement text) returns void language plpgsql as $$
 begin
@@ -80,7 +91,25 @@ select expect_error('blank shop name is refused', '23514',
 select expect_error('unknown outcome is refused', '23514',
   $$insert into visits (user_id, id, shop_id, shop_name, outcome, created_at) values (auth.uid(), gen_random_uuid(), '99999999-0000-0000-0000-000000000000', 'x', 'Maybe', now())$$);
 
+
+insert into visits (user_id, id, shop_id, shop_name, outcome, created_at, items, collected_paise, stock_note, competitor_note, contact_name, contact_phone)
+  values (auth.uid(), '22222222-0000-0000-0000-000000000000', '99999999-0000-0000-0000-000000000000', 'A shop', 'Order placed', now(),
+          '[{"name":"Tea","quantity":2,"price_paise":12000}]', 5000, 'Low on tea', '', 'Asha', '9876543210');
+select expect('an order is stored with its items', (select items->0->>'price_paise' = '12000' from visits where collected_paise = 5000));
+select expect_error('only orders can have items', '23514',
+  $$insert into visits (user_id, id, shop_id, shop_name, outcome, created_at, items) values (auth.uid(), gen_random_uuid(), '99999999-0000-0000-0000-000000000000', 'x', 'No order', now(), '[{}]')$$);
+select expect_error('a payment cannot be negative', '23514',
+  $$insert into visits (user_id, id, shop_id, shop_name, outcome, created_at, collected_paise) values (auth.uid(), gen_random_uuid(), '99999999-0000-0000-0000-000000000000', 'x', 'No order', now(), -1)$$);
+select expect('an agent sees only their own target', (select count(*) = 1 and min(visits) = 100 from targets));
+select expect_error('an agent cannot change a target', '42501', $$update targets set visits = 1$$);
+select expect_error('an agent cannot add a target', '42501', $$insert into targets values (auth.uid(), '2027-01-01', 1, 1)$$);
+insert into storage.objects values ('visit-photos', auth.uid() || '/v/shelf-1.jpg');
+select expect('an agent sees their own photo', (select count(*) = 1 from storage.objects));
+select expect_error('cannot add a photo to another folder', '42501',
+  $$insert into storage.objects values ('visit-photos', 'bbbbbbbb-0000-0000-0000-000000000000/v/shelf-1.jpg')$$);
+
 set request.jwt.claim.sub = 'bbbbbbbb-0000-0000-0000-000000000000';
+select expect('another agent cannot see the photo', (select count(*) = 0 from storage.objects));
 select expect('another agent sees none of them', (select count(*) = 0 from visits) and (select count(*) = 0 from shops));
 insert into shops (user_id, id, name) values (auth.uid(), '99999999-0000-0000-0000-000000000000', 'B shop');
 insert into visits (user_id, id, shop_id, shop_name, outcome, note, created_at)

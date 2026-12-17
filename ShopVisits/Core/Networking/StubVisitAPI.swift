@@ -20,6 +20,7 @@ actor StubVisitAPI: VisitAPI {
     private let latency: Duration
     private var requests = 0
     private(set) var received: [UUID: VisitPayload] = [:]
+    private(set) var photos: [UUID: PhotoPayload] = [:]
 
     init(latency: Duration = .milliseconds(700),
          mode: @escaping @Sendable () -> SignalMode = { .current }) {
@@ -28,16 +29,30 @@ actor StubVisitAPI: VisitAPI {
     }
 
     func send(_ visit: VisitPayload) async throws {
+        try await answer { received[visit.id] = visit }
+    }
+
+    func send(_ photo: PhotoPayload) async throws {
+        try await answer { photos[photo.id] = photo }
+    }
+
+    /// An example, so the demo has something to show.
+    func target(month: String) async throws -> MonthlyTarget? {
+        if mode() == .offline { throw URLError(.notConnectedToInternet) }
+        return MonthlyTarget(month: month, visits: 100, salesPaise: 50_000_00)
+    }
+
+    private func answer(storing store: () -> Void) async throws {
         try await Task.sleep(for: latency)
         switch mode() {
         case .online:
-            received[visit.id] = visit
+            store()
         case .offline:
             throw URLError(.notConnectedToInternet)
         case .flaky:
-            // The nasty case: the server stores the visit but every other reply
+            // The nasty case: the server stores what was sent but every other reply
             // is lost, so the phone has to send it again.
-            received[visit.id] = visit
+            store()
             requests += 1
             if requests % 2 == 1 { throw URLError(.networkConnectionLost) }
         }

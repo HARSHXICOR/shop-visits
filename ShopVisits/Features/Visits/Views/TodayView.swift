@@ -27,6 +27,12 @@ struct TodayView: View {
                         }
                     }
                 }
+                if viewModel.target != nil || viewModel.month.visits > 0 {
+                    Section("This month") { MonthProgressRow(progress: viewModel.month, target: viewModel.target) }
+                }
+                if viewModel.isEmpty {
+                    placeholder.listRowBackground(Color.clear)
+                }
                 if !viewModel.todays.isEmpty {
                     Section("Today") {
                         ForEach(viewModel.todays) { visit in
@@ -48,7 +54,6 @@ struct TodayView: View {
             }
             .listSectionSpacing(Spacing.l)
             .contentMargins(.horizontal, Spacing.l, for: .scrollContent)
-            .overlay { placeholder }
             .navigationTitle("Today's visits")
             .navigationDestination(for: UUID.self) { ShopHistoryView(viewModel: viewModel, shopID: $0) }
             .toolbar {

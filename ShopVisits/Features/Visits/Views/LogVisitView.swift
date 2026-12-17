@@ -29,12 +29,37 @@ struct LogVisitView: View {
                                    in: viewModel.today..., displayedComponents: .date)
                     }
                 }
+                if viewModel.outcome == .orderPlaced { OrderSection(viewModel: viewModel) }
+                Section {
+                    AmountField(title: "Amount collected", text: $viewModel.collected)
+                } header: {
+                    Text("Payment")
+                } footer: {
+                    if let balance = viewModel.balanceAfter {
+                        Text("After this visit: \(BalanceText.make(balance)).")
+                    }
+                }
+                PhotoSection(viewModel: viewModel)
                 Section("Note") {
                     TextField("Optional", text: $viewModel.note, axis: .vertical)
                         .lineLimit(3...)
                         .accessibilityLabel("Note, optional")
                 }
-                if let message = viewModel.tooLongMessage {
+                Section("Stock and competitors") {
+                    TextField("What is running low or missing", text: $viewModel.stockNote, axis: .vertical)
+                        .accessibilityLabel("Stock note, optional")
+                    TextField("Competitor prices or offers", text: $viewModel.competitorNote, axis: .vertical)
+                        .accessibilityLabel("Competitor note, optional")
+                }
+                Section("Shop contact") {
+                    TextField("Owner's name", text: $viewModel.contact.name)
+                        .textContentType(.name)
+                        .textInputAutocapitalization(.words)
+                    TextField("Phone number", text: $viewModel.contact.phone)
+                        .textContentType(.telephoneNumber)
+                        .keyboardType(.phonePad)
+                }
+                if let message = viewModel.tooLongMessage ?? viewModel.amountMessage {
                     Label(message, systemImage: "exclamationmark.triangle").foregroundStyle(Color.warning)
                 }
             }
@@ -58,6 +83,10 @@ struct LogVisitView: View {
                         Button("Discard", role: .destructive) { dismiss() }
                     }
                 }
+            }
+            .alert("Photo not added", isPresented: $viewModel.photoFailed) {
+            } message: {
+                Text("That photo couldn't be read. Please try another one.")
             }
             .alert("Visit not saved", isPresented: $viewModel.saveFailed) {
             } message: {

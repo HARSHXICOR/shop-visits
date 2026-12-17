@@ -20,24 +20,35 @@ final class TodayViewModel {
     private var visits: [Visit] = []
     private var visitsByShop: [UUID: [Visit]] = [:]
     private(set) var shops: [Shop] = []
+    private(set) var month = MonthProgress(since: .distantFuture)
+    private(set) var target: MonthlyTarget?
     private var day = Date.distantPast
     private let store: VisitStore
     private let engine: SyncEngine
+    private let reminders: (any ReminderScheduling)?
+    private let targets: TargetCache
     @ObservationIgnored private let now: () -> Date
 
-    init(user: AppUser, isDemo: Bool, store: VisitStore, engine: SyncEngine, now: @escaping () -> Date = { .now }) {
+    init(user: AppUser, isDemo: Bool, store: VisitStore, engine: SyncEngine,
+         reminders: (any ReminderScheduling)? = nil, now: @escaping () -> Date = { .now }) {
         self.user = user
         self.isDemo = isDemo
         self.store = store
         self.engine = engine
+        self.reminders = reminders
+        targets = TargetCache(ownerID: user.id)
         self.now = now
         reload()
         engine.onDownload = { [weak self] in self?.reload() }
+        engine.onTarget = { [weak self] target in
+            self?.targets.save(target)
+            self?.target = target
+        }
     }
 
     var todays: [Visit] { visits.filter { $0.createdAt >= day } }
-    var earlierUnsynced: [Visit] { visits.filter { $0.createdAt < day && $0.syncedAt == nil } }
-    var unsyncedCount: Int { visits.count { $0.syncedAt == nil } }
+    var earlierUnsynced: [Visit] { visits.filter { $0.createdAt < day && !$0.isFullySynced } }
+    var unsyncedCount: Int { visits.count { !$0.isFullySynced } }
     var shownCount: Int { todays.count + earlierUnsynced.count }
     var syncedCount: Int { shownCount - unsyncedCount }
     var isEmpty: Bool { shownCount == 0 && followUps.isEmpty }
@@ -49,21 +60,24 @@ final class TodayViewModel {
     var isSyncing: Bool { engine.isSyncing }
 
     func status(of visit: Visit) -> SyncStatus {
-        if visit.syncedAt != nil { return .synced }
+        if visit.syncedAt != nil { return visit.isFullySynced ? .synced : .sendingPhotos }
         if engine.sendingID == visit.id { return .sending }
         return visit.failedAttempts > 0 ? .retrying : .waiting
     }
 
     /// Reads the list again and works out which day "today" is. Changes to a
     /// visit's sync status show up without this.
-    func reload() {
+    func reload(askingForReminders: Bool = false) {
         day = Calendar.current.startOfDay(for: now())
         do {
             let all = try store.all()
-            visits = all.filter { $0.createdAt >= day || $0.syncedAt == nil }
+            visits = all.filter { $0.createdAt >= day || !$0.isFullySynced }
             visitsByShop = Dictionary(grouping: all, by: \.shopID)
             shops = visitsByShop.values.compactMap(Shop.init).sorted { $0.lastVisit > $1.lastVisit }
+            month = MonthProgress(visits: all, since: DayString.startOfMonth(day))
+            target = targets.load(month: DayString.month(of: day))
             loadFailed = false
+            reminders?.replace(with: Reminder.plan(for: shops, now: now()), asking: askingForReminders)
         } catch {
             loadFailed = true
         }
@@ -81,6 +95,7 @@ final class TodayViewModel {
     /// Called when the user signs out.
     func stop() {
         engine.stop()
+        reminders?.replace(with: [], asking: false) // they name this user's shops
     }
 
     func syncWhenNetworkReturns() async {
@@ -92,12 +107,21 @@ final class TodayViewModel {
     func shop(_ id: UUID) -> Shop? { shops.first { $0.id == id } }
     func history(of shopID: UUID) -> [Visit] { visitsByShop[shopID] ?? [] }
 
+    /// The items ordered most recently, each once, at its latest price.
+    private var pastItems: [OrderItem] {
+        let orders = visitsByShop.values.joined().filter { $0.outcome == Outcome.orderPlaced.rawValue }
+            .sorted { $0.createdAt > $1.createdAt }.prefix(100)
+        var seen = Set<String>()
+        return Array(orders.flatMap(\.items).filter { seen.insert($0.name.lowercased()).inserted }.prefix(12))
+    }
+
     func dueText(_ due: Date) -> String { FollowUp.text(due: due, today: day) }
     func isDue(_ due: Date) -> Bool { due <= day }
 
     func makeLogVisitViewModel(for shop: Shop? = nil) -> LogVisitViewModel {
-        LogVisitViewModel(store: store, shops: shops, shop: shop, today: day) { [weak self] in
-            self?.reload()
+        LogVisitViewModel(store: store, shops: shops, shop: shop, pastItems: pastItems, today: day) { [weak self] outcome in
+            // Asked here, where it is clear what the reminder is for.
+            self?.reload(askingForReminders: outcome == .followUp)
             self?.startSync()
         }
     }

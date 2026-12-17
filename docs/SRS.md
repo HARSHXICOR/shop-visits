@@ -8,7 +8,7 @@ A field agent visits small shops all day, often without signal. The app lets the
 
 **In scope:** Google sign-in, logging visits, today's list, an offline queue on the phone, sync with retry to Supabase, and a demo mode with a fake server.
 
-**Out of scope:** editing or deleting visits, renaming or merging shops, sharing shops between agents, notifications, a manager's view, shop photos, and sync while the app is closed.
+**Out of scope:** editing or deleting visits, renaming or merging shops, sharing shops between agents, a product list, editing payments, a manager's view, downloading photos, and sync while the app is closed.
 
 ## 2. Functional requirements
 
@@ -37,6 +37,13 @@ A field agent visits small shops all day, often without signal. The app lets the
 | F19 | Give each follow-up a date and list it, most overdue first, until the shop is visited again | Added | `ShopTests`, UI test |
 | F20 | Show every visit to a shop | Added | `ShopTests`, UI test |
 | F21 | Download the user's visits, so a new phone knows their shops and follow-ups | Added | `ShopTests`, `SupabaseTests` |
+| F22 | Record an order's items, quantities and prices | Added | `FieldWorkTests`, UI test |
+| F23 | Record a payment on any visit and show what the shop owes | Added | `FieldWorkTests`, UI test |
+| F24 | Note stock and competitors | Added | Database: `supabase/test.sh`. Form: not tested |
+| F25 | Keep a shop's contact, with buttons to call and open WhatsApp | Added | Numbers and links: `FieldWorkTests`. Opening them: not tested |
+| F26 | Attach up to 6 photos, shrink them, and upload them after the visit | Added | `FieldWorkTests`, `SupabaseTests`. Camera: not tested |
+| F27 | Notify at 9 am on the day follow-ups are due | Added | Which reminders: `FieldWorkTests`. Delivery: not tested |
+| F28 | Show the month's visits and sales against a target | Added | `FieldWorkTests`, `SupabaseTests` |
 
 Outcomes: Order placed, No order, Follow up, Shop closed.
 
@@ -61,6 +68,7 @@ Outcomes: Order placed, No order, Follow up, Shop closed.
 | S3 | Signed-out users can do nothing | `supabase/test.sh` |
 | S4 | The session is kept in the Keychain | Supabase SDK's default |
 | S5 | No keys or secrets in the repository | `.gitignore`, review |
+| S6 | A user can add and see photos only in their own folder, and only read their own target | `supabase/test.sh` |
 
 ## 5. Other requirements
 
@@ -81,11 +89,16 @@ Outcomes: Order placed, No order, Follow up, Shop closed.
 | followUpOn | Date, no time | Only for follow-ups |
 | outcome | Text | One of the four outcomes |
 | note | Text | May be empty |
+| items | List | Name, quantity and price of each; only for orders |
+| collectedPaise | Number | Money is in paise, as whole numbers |
+| stockNote, competitorNote | Text | May be empty |
+| contactName, contactPhone | Text or empty | Only when the visit changed the shop's contact |
+| photos | Photos | JPEG; stored on the server as `<user>/<visit>/<kind>-<photo>.jpg` in the private `visit-photos` bucket |
 | createdAt | Date | Decides which day the visit belongs to |
 | syncedAt | Date or empty | Empty until the server confirms |
 | failedAttempts | Number | Only on the phone |
 
-On the server, `visits` holds these fields except the last two, plus `received_at`, which the server sets. `shops` holds one row per shop, and every visit must point at one. Both use `(user_id, id)` as the primary key, so anything sent twice is ignored.
+On the server, `visits` holds these fields except photos and the last two, plus `received_at`, which the server sets. `shops` holds one row per shop, and every visit must point at one. Both use `(user_id, id)` as the primary key, so anything sent twice is ignored. `targets` holds one row per user per month, and the app can only read it.
 
 ## 7. Known gaps
 

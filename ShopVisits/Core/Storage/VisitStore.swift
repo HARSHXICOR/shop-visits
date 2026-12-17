@@ -15,9 +15,17 @@ struct VisitStore {
     }
 
     /// Throws if the visit did not reach disk, so the form can stay open.
-    func add(_ visit: Visit) throws {
+    /// The photos are saved in the same step, so neither exists without the other.
+    func add(_ visit: Visit, photos: [VisitPhoto] = []) throws {
         visit.ownerID = ownerID
         context.insert(visit)
+        for photo in photos {
+            photo.ownerID = ownerID
+            context.insert(photo)
+            photo.visit = visit
+        }
+        visit.photoCount = photos.count
+        visit.photosToSend = photos.count
         try save()
     }
 
@@ -41,6 +49,20 @@ struct VisitStore {
 
     func markSynced(_ visit: Visit) throws {
         visit.syncedAt = .now
+        try save()
+    }
+
+    /// Photos whose visit the server already has.
+    func unsyncedPhotos() throws -> [VisitPhoto] {
+        let ownerID = ownerID
+        return try context.fetch(FetchDescriptor<VisitPhoto>(
+            predicate: #Predicate { $0.ownerID == ownerID && $0.syncedAt == nil }
+        )).filter { $0.visit?.syncedAt != nil }
+    }
+
+    func markSynced(_ photo: VisitPhoto) throws {
+        photo.syncedAt = .now
+        photo.visit?.photosToSend -= 1
         try save()
     }
 

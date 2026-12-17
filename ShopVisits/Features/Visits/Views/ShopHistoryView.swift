@@ -17,9 +17,20 @@ struct ShopHistoryView: View {
                     Text("Log a new visit to clear it.").font(.subheadline).foregroundStyle(.secondary)
                 }
             }
+            if let shop, shop.balancePaise != 0 {
+                Section("Balance") {
+                    Text(BalanceText.make(shop.balancePaise)).font(.headline)
+                }
+            }
+            if let shop, !shop.contact.isEmpty {
+                Section("Contact") { ContactRow(contact: shop.contact) }
+            }
             Section(shop.map { $0.area.isEmpty ? "Visits" : $0.area } ?? "Visits") {
-                ForEach(viewModel.history(of: shopID)) {
-                    VisitRow(visit: $0, status: viewModel.status(of: $0), showsDate: true)
+                ForEach(viewModel.history(of: shopID)) { visit in
+                    VStack(alignment: .leading, spacing: Spacing.s) {
+                        VisitRow(visit: visit, status: viewModel.status(of: visit), showsDate: true, showsSummary: false)
+                        VisitDetails(visit: visit)
+                    }
                 }
             }
         }

@@ -26,3 +26,13 @@ To go back to the demo, delete `Config/Supabase.local.xcconfig`.
 1. Sign in, log a visit and wait for "Synced". The row should appear in Table Editor > visits.
 2. Turn off the Mac's Wi-Fi, log another visit, then quit and reopen the app. It should be listed as not synced.
 3. Turn Wi-Fi on. It should sync without a tap.
+
+## Setting a monthly target
+
+In SQL Editor, with the employee's email and the first day of the month. Sales are in paise, so 50,000 rupees is 5000000:
+
+```sql
+insert into targets (user_id, month, visits, sales_paise)
+select id, '2026-12-01', 100, 5000000 from auth.users where email = 'employee@example.com'
+on conflict (user_id, month) do update set visits = excluded.visits, sales_paise = excluded.sales_paise;
+```

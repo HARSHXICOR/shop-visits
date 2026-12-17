@@ -12,6 +12,10 @@ struct Shop: Identifiable, Equatable {
     let visitCount: Int
     /// Set while the latest visit asks for a follow-up. A newer visit clears it.
     let followUpDue: Date?
+    /// The latest contact recorded on a visit.
+    let contact: ShopContact
+    /// Orders minus payments, over every visit. Negative means paid in advance.
+    let balancePaise: Int
 
     /// The same name and area always give the same id, whatever the capitals or
     /// spacing, so two phones that add a shop offline agree without a merge.
@@ -38,5 +42,7 @@ struct Shop: Identifiable, Equatable {
         lastVisit = latest.createdAt
         visitCount = visits.count
         followUpDue = latest.followUpDue
+        contact = visits.lazy.compactMap(\.contact).first ?? ShopContact()
+        balancePaise = visits.reduce(0) { $0 + $1.items.totalPaise - $1.collectedPaise }
     }
 }

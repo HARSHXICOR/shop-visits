@@ -3,6 +3,7 @@ import Supabase
 
 struct SupabaseVisitAPI: VisitAPI {
     static let pageSize = 500
+    static let photoBucket = "visit-photos"
     let client: SupabaseClient
 
     func send(_ visit: VisitPayload) async throws {
@@ -10,6 +11,27 @@ struct SupabaseVisitAPI: VisitAPI {
         // already has are ignored, so retrying either step is safe.
         try await insert(ShopRecord(visit), into: "shops")
         try await insert(VisitRecord(visit), into: "visits")
+    }
+
+    func send(_ photo: PhotoPayload) async throws {
+        // The folder is the user's id: the bucket's rules only allow that one.
+        let name = "\(photo.kind.lowercased())-\(photo.id.uuidString.lowercased()).jpg"
+        let path = "\(photo.ownerID)/\(photo.visitID.uuidString.lowercased())/\(name)"
+        do {
+            _ = try await client.storage.from(Self.photoBucket)
+                .upload(path, data: photo.jpeg, options: FileOptions(contentType: "image/jpeg"))
+        } catch let error as StorageError where error.statusCode == "409" || error.error == "Duplicate" {
+            // An earlier attempt arrived and only its reply was lost.
+        }
+    }
+
+    func target(month: String) async throws -> MonthlyTarget? {
+        let rows: [TargetRecord] = try await client.from("targets")
+            .select("month,visits,sales_paise")
+            .eq("month", value: month)
+            .limit(1)
+            .execute().value
+        return rows.first.map { MonthlyTarget(month: $0.month, visits: $0.visits, salesPaise: $0.sales_paise) }
     }
 
     func visits(receivedSince date: Date, skipping offset: Int) async throws -> [ReceivedVisit] {
@@ -47,6 +69,12 @@ private struct ShopRecord: Encodable {
     }
 }
 
+private struct TargetRecord: Decodable {
+    let month: String
+    let visits: Int
+    let sales_paise: Int
+}
+
 private struct VisitRecord: Codable {
     let user_id: String
     let id: UUID
@@ -57,6 +85,12 @@ private struct VisitRecord: Codable {
     let note: String
     let created_at: Date
     let follow_up_on: String?
+    let items: [OrderItem]
+    let collected_paise: Int
+    let stock_note: String
+    let competitor_note: String
+    let contact_name: String?
+    let contact_phone: String?
     var received_at: Date? // set by the server, so left out when sending
 
     init(_ visit: VisitPayload) {
@@ -69,6 +103,12 @@ private struct VisitRecord: Codable {
         note = visit.note
         created_at = visit.createdAt
         follow_up_on = visit.followUpOn
+        items = visit.items
+        collected_paise = visit.collectedPaise
+        stock_note = visit.stockNote
+        competitor_note = visit.competitorNote
+        contact_name = visit.contactName
+        contact_phone = visit.contactPhone
     }
 
     var received: ReceivedVisit? {
@@ -76,7 +116,10 @@ private struct VisitRecord: Codable {
         return ReceivedVisit(
             visit: VisitPayload(id: id, ownerID: user_id.lowercased(), shopID: shop_id, shopName: shop_name,
                                 shopArea: shop_area, outcome: outcome, note: note,
-                                createdAt: created_at, followUpOn: follow_up_on),
+                                createdAt: created_at, followUpOn: follow_up_on,
+                                items: items, collectedPaise: collected_paise, stockNote: stock_note,
+                                competitorNote: competitor_note, contactName: contact_name,
+                                contactPhone: contact_phone),
             receivedAt: received_at
         )
     }

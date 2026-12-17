@@ -11,6 +11,8 @@ final class SyncEngine {
 
     /// Called after a download adds or updates visits.
     @ObservationIgnored var onDownload: () -> Void = {}
+    /// Called when the server answers about this month's target, even with none.
+    @ObservationIgnored var onTarget: (MonthlyTarget?) -> Void = { _ in }
 
     @ObservationIgnored private let store: VisitStore
     @ObservationIgnored private let api: any VisitAPI
@@ -45,6 +47,7 @@ final class SyncEngine {
         repeat {
             syncAgain = false
             finished = await sendUnsynced()
+            finished = await sendPhotos() && finished
             if wantsDownload {
                 wantsDownload = await !download()
                 finished = finished && !wantsDownload
@@ -98,6 +101,28 @@ final class SyncEngine {
         }
     }
 
+    /// After the visits, so a large photo never holds up a visit.
+    private func sendPhotos() async -> Bool {
+        do {
+            var everythingSent = true
+            for photo in try store.unsyncedPhotos() {
+                guard !isStopped else { return false }
+                guard let visit = photo.visit else { continue }
+                do {
+                    try await api.send(PhotoPayload(id: photo.id, ownerID: photo.ownerID, visitID: visit.id,
+                                                    kind: photo.kind, jpeg: photo.jpeg))
+                } catch {
+                    everythingSent = false
+                    continue
+                }
+                try store.markSynced(photo)
+            }
+            return everythingSent
+        } catch {
+            return false
+        }
+    }
+
     private func download() async -> Bool {
         do {
             // Overlaps a little, in case two phones' visits were saved out of order.
@@ -111,6 +136,9 @@ final class SyncEngine {
                 count += page.count
             }
             if count > 0 { onDownload() }
+            let target = try await api.target(month: DayString.month(of: .now))
+            guard !isStopped else { return false }
+            onTarget(target)
             return true
         } catch {
             return false

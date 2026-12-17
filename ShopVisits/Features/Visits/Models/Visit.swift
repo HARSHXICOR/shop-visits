@@ -24,6 +24,14 @@ enum VisitLimits {
     static let shopName = 120
     static let shopArea = 120
     static let note = 2000
+    static let stockNote = 500
+    static let competitorNote = 500
+    static let contactName = 120
+    static let contactPhone = 40
+    static let itemName = 120
+    static let items = 50
+    static let quantity = 9999
+    static let photos = 6
 }
 
 @Model
@@ -48,9 +56,23 @@ final class Visit {
     /// A DayString, only for follow-ups.
     var followUpOn: String?
     var failedAttempts: Int
+    /// JSON, because it is only ever read and written whole. See `items`.
+    private var itemsJSON: Data?
+    var collectedPaise: Int = 0
+    var stockNote: String = ""
+    var competitorNote: String = ""
+    /// Only set when this visit added or changed the shop's contact.
+    var contactName: String?
+    var contactPhone: String?
+    @Relationship(deleteRule: .cascade, inverse: \VisitPhoto.visit) var photos: [VisitPhoto] = []
+    /// Counted here so that lists don't have to load the photos.
+    var photoCount: Int = 0
+    var photosToSend: Int = 0
 
     init(shopName: String, shopArea: String = "", outcome: Outcome, note: String,
-         followUpOn: String? = nil, createdAt: Date = .now) {
+         followUpOn: String? = nil, items: [OrderItem] = [], collectedPaise: Int = 0,
+         stockNote: String = "", competitorNote: String = "", contact: ShopContact? = nil,
+         createdAt: Date = .now) {
         id = UUID()
         storedShopID = Shop.makeID(name: shopName, area: shopArea)
         self.shopName = shopName
@@ -60,6 +82,12 @@ final class Visit {
         self.note = note
         self.createdAt = createdAt
         failedAttempts = 0
+        self.collectedPaise = collectedPaise
+        self.stockNote = stockNote
+        self.competitorNote = competitorNote
+        contactName = contact?.name
+        contactPhone = contact?.phone
+        self.items = outcome == .orderPlaced ? items : []
     }
 
     /// A visit downloaded from the server.
@@ -77,7 +105,27 @@ final class Visit {
         syncedAt = .now
         receivedAt = received.receivedAt
         failedAttempts = 0
+        collectedPaise = visit.collectedPaise
+        stockNote = visit.stockNote
+        competitorNote = visit.competitorNote
+        contactName = visit.contactName
+        contactPhone = visit.contactPhone
+        items = visit.items
     }
+
+    var items: [OrderItem] {
+        get { itemsJSON.flatMap { try? JSONDecoder().decode([OrderItem].self, from: $0) } ?? [] }
+        set { itemsJSON = newValue.isEmpty ? nil : try? JSONEncoder().encode(newValue) }
+    }
+
+    /// The contact this visit recorded, if it changed.
+    var contact: ShopContact? {
+        guard contactName != nil || contactPhone != nil else { return nil }
+        return ShopContact(name: contactName ?? "", phone: contactPhone ?? "")
+    }
+
+    /// True once the server has the visit and all its photos.
+    var isFullySynced: Bool { syncedAt != nil && photosToSend == 0 }
 
     var shopID: UUID { storedShopID ?? Shop.makeID(name: shopName, area: shopArea) }
 

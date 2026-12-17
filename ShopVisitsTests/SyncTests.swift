@@ -108,6 +108,8 @@ struct SyncTests {
 extension VisitAPI {
     /// Most test servers have nothing to download.
     func visits(receivedSince date: Date, skipping offset: Int) async throws -> [ReceivedVisit] { [] }
+    func send(_ photo: PhotoPayload) async throws {}
+    func target(month: String) async throws -> MonthlyTarget? { nil }
 }
 
 private actor ScriptedAPI: VisitAPI {
