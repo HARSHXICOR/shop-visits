@@ -19,7 +19,7 @@ struct TodayView: View {
             List {
                 if viewModel.hasVisits {
                     Section {
-                        SyncSummaryCard(synced: viewModel.syncedCount, total: viewModel.shownCount,
+                        SyncSummaryCard(synced: viewModel.syncedCount, total: viewModel.shownCount, refused: viewModel.refusedCount,
                                         isSyncing: viewModel.isSyncing, onSync: { viewModel.startSync() })
                     }
                 }
@@ -86,6 +86,7 @@ struct TodayView: View {
         }
         .onChange(of: scenePhase, initial: true) {
             if scenePhase == .active { viewModel.appBecameActive() }
+            if scenePhase == .background { viewModel.appEnteredBackground() }
         }
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)
             .receive(on: RunLoop.main)) { _ in viewModel.reload() }

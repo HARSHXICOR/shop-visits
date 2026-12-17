@@ -1,7 +1,7 @@
 import Foundation
 
 /// Who to ask for at a shop, and how to reach them.
-struct ShopContact: Equatable, Sendable {
+struct ShopContact: Codable, Equatable, Sendable {
     var name = ""
     var phone = ""
 

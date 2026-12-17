@@ -86,6 +86,27 @@ struct SupabaseTests {
         await #expect(throws: (any Error).self) { try await api().send(payload) }
     }
 
+    @Test func onlyAProblemWithTheVisitItselfCountsAsRefused() async throws {
+        FakeServer.reply(400, #"{"code":"23514","message":"check"}"#)
+        await #expect(throws: VisitRefused.self) { try await api().send(payload) }
+        for code in ["42501", "PGRST204", "PGRST301"] { // no access, an older database, an expired session
+            FakeServer.reply(400, #"{"code":"\#(code)","message":"later"}"#)
+            do {
+                try await api().send(payload)
+                Issue.record("\(code) was accepted")
+            } catch { #expect(!(error is VisitRefused), "\(code)") }
+        }
+    }
+
+    @Test func aCorrectionIsOnlySentWhenThereIsOne() async throws {
+        FakeServer.reply(201)
+        var corrected = payload
+        corrected.adjustmentPaise = -500
+        try await api().send(corrected)
+        let visit = try #require(try JSONSerialization.jsonObject(with: FakeServer.requests[1].1) as? [String: Any])
+        #expect(visit["adjustment_paise"] as? Int == -500)
+    }
+
     @Test func missingSettingsMeanDemoMode() {
         #expect(SupabaseConfig(host: "", publishableKey: "") == nil)
         #expect(SupabaseConfig(host: "abc.supabase.co", publishableKey: "") == nil)

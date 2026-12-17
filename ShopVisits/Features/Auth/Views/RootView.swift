@@ -22,6 +22,6 @@ struct RootView: View {
                 .id(ObjectIdentifier(today))
             }
         }
-        .task { await session.watchUser() }
+        .task { session.start() }
     }
 }

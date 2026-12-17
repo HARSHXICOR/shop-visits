@@ -13,6 +13,9 @@ struct VisitDetails: View {
             }
             if items.count > 1 { line("Order total", Money.text(items.totalPaise)).bold() }
             if visit.collectedPaise > 0 { line("Collected", Money.text(visit.collectedPaise)) }
+            if visit.adjustmentPaise != 0 {
+                line("Balance corrected", (visit.adjustmentPaise > 0 ? "+" : "") + Money.text(visit.adjustmentPaise))
+            }
             if !visit.stockNote.isEmpty { note("Stock", visit.stockNote) }
             if !visit.competitorNote.isEmpty { note("Competitors", visit.competitorNote) }
             if visit.photoCount > 0 {

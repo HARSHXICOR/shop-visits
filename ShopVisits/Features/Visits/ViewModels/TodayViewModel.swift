@@ -1,6 +1,7 @@
 import Foundation
 import Network
 import Observation
+import UIKit
 
 @MainActor
 @Observable
@@ -28,6 +29,7 @@ final class TodayViewModel {
     private let engine: SyncEngine
     private let reminders: (any ReminderScheduling)?
     private let targets: TargetCache
+    private let drafts: DraftStore
     @ObservationIgnored private let now: () -> Date
 
     init(user: AppUser, isDemo: Bool, store: VisitStore, engine: SyncEngine,
@@ -40,6 +42,7 @@ final class TodayViewModel {
         self.reminders = reminders
         self.features = features ?? FeatureSettings(userID: user.id)
         targets = TargetCache(ownerID: user.id)
+        drafts = DraftStore(ownerID: user.id)
         self.now = now
         reload()
         engine.onDownload = { [weak self] in self?.reload() }
@@ -52,6 +55,7 @@ final class TodayViewModel {
     var todays: [Visit] { visits.filter { $0.createdAt >= day } }
     var earlierUnsynced: [Visit] { visits.filter { $0.createdAt < day && !$0.isFullySynced } }
     var unsyncedCount: Int { visits.count { !$0.isFullySynced } }
+    var refusedCount: Int { visits.count(where: \.isRefused) }
     var shownCount: Int { todays.count + earlierUnsynced.count }
     var syncedCount: Int { shownCount - unsyncedCount }
     var isEmpty: Bool { shownCount == 0 && followUps.isEmpty }
@@ -65,6 +69,7 @@ final class TodayViewModel {
     func status(of visit: Visit) -> SyncStatus {
         if visit.syncedAt != nil { return visit.isFullySynced ? .synced : .sendingPhotos }
         if engine.sendingID == visit.id { return .sending }
+        if visit.isRefused { return .refused }
         return visit.failedAttempts > 0 ? .retrying : .waiting
     }
 
@@ -96,12 +101,50 @@ final class TodayViewModel {
     func notificationsDenied() async -> Bool { await reminders?.isDenied() ?? false }
 
     func appBecameActive() {
+        // Not in the demo, whose fake server forgets them.
+        if !isDemo { try? store.removePhotos(uploadedBefore: .now.addingTimeInterval(-Self.photoAge)) }
         reload()
         startSync(downloading: true)
     }
 
     func startSync(downloading: Bool = false) {
         Task { await engine.sync(downloading: downloading) }
+    }
+
+    /// Uploaded photos stay on the phone for 30 days.
+    private static let photoAge: TimeInterval = 30 * 24 * 60 * 60
+
+    /// A refused visit waits for the agent, so it is no reason to wake up.
+    var hasMoreToSend: Bool { visits.contains { !$0.isFullySynced && !$0.isRefused } }
+
+    /// iOS gives about 30 seconds to finish what is being sent, and is asked to
+    /// wake the app later for the rest.
+    func appEnteredBackground() {
+        guard hasMoreToSend else { return }
+        BackgroundSync.schedule()
+        var task = UIBackgroundTaskIdentifier.invalid
+        func end() {
+            UIApplication.shared.endBackgroundTask(task)
+            task = .invalid
+        }
+        task = UIApplication.shared.beginBackgroundTask(expirationHandler: end)
+        Task {
+            await syncOnce()
+            if task != .invalid { end() }
+        }
+    }
+
+    /// One full pass, even if another had already begun.
+    func syncOnce() async {
+        await engine.sync()
+        await engine.waitUntilIdle()
+    }
+
+    func loadPhotos(of visit: Visit) async { await engine.downloadPhotos(of: visit) }
+
+    func deleteRefused(_ visit: Visit) {
+        try? store.deleteRefused(visit)
+        reload()
     }
 
     /// Called when the user signs out.
@@ -122,6 +165,7 @@ final class TodayViewModel {
         try? store.deleteEverything()
         targets.save(nil)
         features.forget()
+        drafts.deleteAll()
     }
 
     func syncWhenNetworkReturns() async {
@@ -146,8 +190,20 @@ final class TodayViewModel {
 
     func makeLogVisitViewModel(for shop: Shop? = nil) -> LogVisitViewModel {
         LogVisitViewModel(store: store, shops: shops, shop: shop, pastItems: pastItems,
-                          features: features.enabled, today: day) { [weak self] outcome in
+                          features: features.enabled, drafts: drafts, today: day) { [weak self] outcome in
             // Asked here, where it is clear what the reminder is for.
+            self?.reload(askingForReminders: outcome == .followUp)
+            self?.startSync()
+        }
+    }
+
+    /// The form again, filled in with a visit the server refused.
+    func makeFixViewModel(for visit: Visit) -> LogVisitViewModel {
+        // The visit's own amounts must not count towards what was owed before it.
+        let others = history(of: visit.shopID).filter { $0.id != visit.id }
+        let shops = shops.filter { $0.id != visit.shopID } + [Shop(visits: others)].compactMap(\.self)
+        return LogVisitViewModel(store: store, shops: shops, pastItems: pastItems, features: features.enabled,
+                                 fixing: visit, today: day) { [weak self] outcome in
             self?.reload(askingForReminders: outcome == .followUp)
             self?.startSync()
         }

@@ -157,6 +157,38 @@ final class RestartUITests: XCTestCase {
         XCTAssertTrue(take.waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Save visit"].isEnabled) // the name and outcome are still there
         attachScreenshot("aftercamera")
+        discard(in: app)
+    }
+
+    /// A half-typed visit survives the app being killed.
+    @MainActor
+    func testHalfTypedVisitSurvivesRestart() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-forceDemo", "YES", "-setUp-demo", "YES", "-signalMode", "Online", "-demoSignedIn", "YES"]
+        app.launch()
+        XCTAssertTrue(app.buttons["Log visit"].waitForExistence(timeout: 10))
+        app.buttons["Log visit"].tap()
+        let name = app.textFields["Shop name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.tap()
+        name.typeText("Half typed\n")
+        app.buttons["No order"].tap()
+        sleep(2) // it is kept once typing pauses
+        app.terminate()
+
+        app.launch()
+        XCTAssertTrue(app.buttons["Log visit"].waitForExistence(timeout: 10))
+        app.buttons["Log visit"].tap()
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        XCTAssertEqual(name.value as? String, "Half typed")
+        XCTAssertTrue(app.buttons["Save visit"].isEnabled)
+        attachScreenshot("draft")
+        discard(in: app)
+
+        app.buttons["Log visit"].tap()
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        XCTAssertNotEqual(name.value as? String, "Half typed")
     }
 
     /// The first-run screen's choices shape the form, and Settings changes them.
@@ -194,6 +226,13 @@ final class RestartUITests: XCTestCase {
         attachScreenshot("deleteconfirm")
         alert.buttons["Delete account"].tap()
         XCTAssertTrue(app.buttons["Try the demo"].waitForExistence(timeout: 10))
+    }
+
+    @MainActor
+    private func discard(in app: XCUIApplication) {
+        app.buttons["Cancel"].tap()
+        app.buttons["Discard"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Save visit"].waitForNonExistence(timeout: 5))
     }
 
     @MainActor

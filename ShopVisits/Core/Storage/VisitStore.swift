@@ -16,7 +16,9 @@ struct VisitStore {
 
     /// Throws if the visit did not reach disk, so the form can stay open.
     /// The photos are saved in the same step, so neither exists without the other.
-    func add(_ visit: Visit, photos: [VisitPhoto] = []) throws {
+    /// `refused` is the visit this one corrects. The server never took it.
+    func add(_ visit: Visit, photos: [VisitPhoto] = [], replacing refused: Visit? = nil) throws {
+        if let refused { context.delete(refused) }
         visit.ownerID = ownerID
         context.insert(visit)
         for photo in photos {
@@ -39,16 +41,17 @@ struct VisitStore {
     }
 
     /// Oldest first, from any day.
-    func unsynced() throws -> [Visit] {
+    func unsynced(includingRefused: Bool = true) throws -> [Visit] {
         let ownerID = ownerID
         return try context.fetch(FetchDescriptor<Visit>(
             predicate: #Predicate { $0.ownerID == ownerID && $0.syncedAt == nil },
             sortBy: [SortDescriptor(\.createdAt)]
-        ))
+        )).filter { includingRefused || !$0.isRefused }
     }
 
     func markSynced(_ visit: Visit) throws {
         visit.syncedAt = .now
+        visit.isRefused = false
         try save()
     }
 
@@ -66,8 +69,9 @@ struct VisitStore {
         try save()
     }
 
-    func markFailed(_ visit: Visit) throws {
+    func markFailed(_ visit: Visit, refused: Bool = false) throws {
         visit.failedAttempts += 1
+        visit.isRefused = refused
         try save()
     }
 
@@ -99,6 +103,38 @@ struct VisitStore {
             }
         }
         try save()
+    }
+
+    /// Only for a visit the server refused. Anything it has stays.
+    func deleteRefused(_ visit: Visit) throws {
+        guard visit.isRefused, visit.syncedAt == nil else { return }
+        context.delete(visit)
+        try save()
+    }
+
+    func addDownloadedPhotos(_ photos: [PhotoPayload], to visit: Visit) throws {
+        let known = Set(visit.photos.map(\.id))
+        for payload in photos where !known.contains(payload.id) {
+            let photo = VisitPhoto(payload)
+            context.insert(photo)
+            photo.visit = visit
+            visit.photoCount += 1
+        }
+        visit.mayHavePhotosOnServer = false
+        try save()
+    }
+
+    /// Frees space. They are downloaded again when the visit is next looked at.
+    func removePhotos(uploadedBefore date: Date) throws {
+        let ownerID = ownerID
+        let old = try context.fetch(FetchDescriptor<VisitPhoto>(predicate: #Predicate { $0.ownerID == ownerID && $0.syncedAt != nil }))
+            .filter { $0.syncedAt! < date && $0.visit?.isFullySynced == true }
+        for photo in old {
+            photo.visit?.photoCount -= 1
+            photo.visit?.mayHavePhotosOnServer = true
+            context.delete(photo)
+        }
+        if !old.isEmpty { try save() }
     }
 
     /// Only for a deleted account. Photos go with their visits.
