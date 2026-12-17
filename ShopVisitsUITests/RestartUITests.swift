@@ -166,9 +166,10 @@ final class RestartUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-forceDemo", "YES", "-setUp-demo", "NO", "-signalMode", "Online", "-demoSignedIn", "YES"]
         app.launch()
-        XCTAssertTrue(app.navigationBars["Choose what you need"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Choose what you need"].waitForExistence(timeout: 10))
         attachScreenshot("firstrun")
         setPhotos(on: false, in: app)
+        attachScreenshot("firstrunoff")
         app.buttons["Start"].tap()
         XCTAssertFalse(formOffersPhotos(in: app))
 

@@ -10,7 +10,7 @@ struct TodayView: View {
     @Environment(\.scenePhase) private var scenePhase
 
     private enum Sheet: Identifiable {
-        case logVisit, settings, firstRun
+        case logVisit, settings
         var id: Self { self }
     }
 
@@ -74,14 +74,9 @@ struct TodayView: View {
             .sheet(item: $sheet) { sheet in
                 switch sheet {
                 case .logVisit: LogVisitView(viewModel: viewModel.makeLogVisitViewModel())
-                case .settings: SettingsView(viewModel: viewModel, isFirstRun: false, onDeleteAccount: onDeleteAccount)
-                case .firstRun:
-                    // However it is closed, the choices shown are the ones in use.
-                    SettingsView(viewModel: viewModel, isFirstRun: true, onDeleteAccount: onDeleteAccount)
-                        .onDisappear { viewModel.features.finishSetUp() }
+                case .settings: SettingsView(viewModel: viewModel, onDeleteAccount: onDeleteAccount)
                 }
             }
-            .onAppear { if !viewModel.features.isSetUp { sheet = .firstRun } }
             .alert("Sign out?", isPresented: $confirmSignOut) {
                 Button("Sign out", role: .destructive, action: onSignOut)
                 Button("Cancel", role: .cancel) {}

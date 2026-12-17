@@ -44,6 +44,7 @@ Each also has a high-contrast version. Backgrounds and other text use system col
 | `GoldenSplit` | Two views at 61.8% and 38.2% |
 | `ProgressRing` | Progress, with the same fact in text beside it |
 | `GoldenSpiral` | Decoration |
+| `OutcomePicker`, `FeatureTiles` | Choosing from a few options: an icon, words and a checkmark |
 
 ## Rules
 

@@ -1,0 +1,6 @@
+project_id = "shop-visits"
+
+# Supabase's own check only accepts tokens signed with the legacy secret, so it
+# would refuse real users. The function checks the token itself.
+[functions.delete-account]
+verify_jwt = false
